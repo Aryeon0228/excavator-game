@@ -77,6 +77,10 @@ function each(x,z,r,f,quiet){const i0=max(0,floor(gi(x-r))),i1=min(N-1,floor(gi(
  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const d=hypot(gx(i)-x,gx(j)-z);if(d<r)f(j*N+i,d)}if(!quiet)refresh(i0-1,i1+1,j0-1,j1+1)}
 function addSoil(x,z,vol){let w=0;each(x,z,1.3,(k,d)=>w+=1.3-d);if(!w)return;const u=vol/(w*C*C);each(x,z,1.3,(k,d)=>{H[k]+=(1.3-d)*u;W[k]=1});touchSoil(x,z)}
 const PILE_A={x:1.2,z:12.5,r:6.5,h:3},PILE_B={x:-16,z:15.5,r:6,h:2.8},PIT={x:-16,z:0,r:2.6,d:1.4},ZONE={x:-13,z:-20,r:3.4},GARDEN={x:-29,z:-18,r:3.6};
+const POOL={x:25,z:3.5,r:5.2},WATER=1.27,DUCKPOS=[[16,-6],[15.5,14],[18,-14]];
+const poolD=(x,z)=>hypot(x-POOL.x,z-POOL.z),inPool=(x,z)=>poolD(x,z)<POOL.r;
+// 수영장까지 친 바닥 높이
+const floorAt=(x,z)=>{const d=poolD(x,z);return d<1.7?2.2:d<4.75?.92:d<POOL.r?1.6:height(x,z)};
 const makePile=p=>each(p.x,p.z,p.r,(k,d)=>{H[k]=max(H[k],p.h*smooth(1-d/p.r)*(.94+noise[k]*.1));W[k]=1});
 const makePit=()=>each(PIT.x,PIT.z,PIT.r+2,(k,d)=>{H[k]=d<PIT.r?-PIT.d*smooth(min(1,(PIT.r-d)/1.3)):0;W[k]=d<PIT.r?1:W[k]*.5});
 const pitHole=()=>{let v=0;each(PIT.x,PIT.z,PIT.r,k=>v+=max(0,-H[k]),true);return v*C*C};
@@ -87,8 +91,9 @@ let pitFull=1;
 const outer=[],big={parts:[],at:[]},fence=[];
 // 카메라와 포크레인 사이를 가리는 나무는 비쳐 보이게 한다. 뜨고 있는 나무는 그대로 둔다
 const seeU={uEx:{value:V(0,0,0)},uKeep:{value:new THREE.Vector4(0,0,0,0)}};
-for(const m of[M.trunk,M.leaf,M.leaf2])m.onBeforeCompile=q=>{Object.assign(q.uniforms,seeU);q.fragmentShader='uniform vec3 uEx;uniform vec4 uKeep;\n'+q.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+const seeThrough=m=>m.onBeforeCompile=q=>{Object.assign(q.uniforms,seeU);q.fragmentShader='uniform vec3 uEx;uniform vec4 uKeep;\n'+q.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
  {float L=dot(uEx,uEx);vec3 q=-vViewPosition;if(L>9.&&distance(q,uKeep.xyz)>uKeep.w){float t=dot(q,uEx)/L;if(t<.86){float n=fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));if(smoothstep(2.4,3.8,length(q-uEx*t))<n)discard;}}}`)};
+for(const m of[M.trunk,M.leaf,M.leaf2])seeThrough(m);
 {const s=new THREE.Shape([[-200,-200],[200,-200],[200,200],[-200,200]].map(p=>new THREE.Vector2(...p)));s.holes.push(new THREE.Path([[-100,-100],[-100,100],[100,100],[100,-100]].map(p=>new THREE.Vector2(...p))));
  const g=new THREE.ShapeGeometry(s);g.rotateX(-PI/2);mesh(g,mat('#86ab57',1),scene,0,0,0,false);
  for(const z of[-150,150]){const r=mesh(new THREE.PlaneGeometry(5,100),mat('#8b8b87',1),scene,ROAD,.02,z,false);r.rotation.x=-PI/2}
@@ -186,8 +191,8 @@ function stepTruck(dt){const g=truck.position;
 
 // 포크레인이 다가가면 울타리가 내려가고, 지나가면 다시 올라온다
 function stepFence(dt){where(pocket,v1);const bx=v1.x,bz=v1.z;fence.forEach((p,i)=>{const t=min(hypot(p.x-ex.x,p.z-ex.z)-6.2,hypot(p.x-bx,p.z-bz)-3.6)<0?1:0;if(p.h!=t){p.h=t?min(1,p.h+dt*1.6):max(0,p.h-dt*.9);p.put(p,i)}})}
-// 지나갈 수 없는 것: 트럭, 현장 사무실, 파이프 더미 [x, z, 반너비, 반길이]
-const walls=()=>[[truck.position.x,truck.position.z,3.3,6.3],[24,20,3.6,6.1],[26.4,-12,3.6,4.5]];
+// 지나갈 수 없는 것: 트럭, 현장 사무실, 파이프 더미, 수영장 [x, z, 반너비, 반길이]
+const walls=()=>[[truck.position.x,truck.position.z,3.3,6.3],[24,20,3.6,6.1],[26.4,-12,3.6,4.5],[POOL.x,POOL.z,6.9,6.9]];
 const bump=(o,x,z)=>max(abs(x-o[0])-o[2],abs(z-o[1])-o[3]);
 function crosses([ox,oz,w,l],ax,az,bx,bz){let a=0,b=1;for(const[p,d,o,h]of[[ax,bx-ax,ox,w],[az,bz-az,oz,l]]){if(abs(d)<1e-6){if(abs(p-o)>=h)return false;continue}const u=(o-h-p)/d,v=(o+h-p)/d;a=max(a,min(u,v));b=min(b,max(u,v))}return a<b}
 // 가는 길을 막고 있으면 모퉁이로 돌아간다
@@ -214,32 +219,119 @@ const bigM=new THREE.Matrix4(),bigQ=new THREE.Quaternion();
 function drawBig(r){bigQ.copy(r.m.quaternion).multiply(r.turn);r.at??=new THREE.Matrix4();r.at.compose(r.m.position,bigQ,r.m.scale);for(const p of big.parts){p.q.setMatrixAt(r.n,bigM.multiplyMatrices(r.at,p.l));p.q.instanceMatrix.needsUpdate=true}r.dirty=false}
 function sqrtc(h){return Math.sqrt(max(0,1-h*h))}
 {const f=['#f2c230','#e8628a','#f4f1e8'].map(c=>mat(c,.7));for(let i=0;i<30;i++){const a=i/30*PI*2,q=GARDEN.r+.35+(i%3)*.28,x=GARDEN.x+cos(a)*q,z=GARDEN.z+sin(a)*q;cyl(.02,.3,M.leaf,scene,x,.15,z,'y',5);mesh(new THREE.SphereGeometry(.1,8,6),f[i%3],scene,x,.33,z)}}
-const baseY=r=>r.tree?0:.4,mine=r=>!!r.tree==(job=='tree'),area=()=>job=='tree'?GARDEN:ZONE,moving=()=>job=='rock'||job=='tree';
-const putBack=(r,p)=>{const[x,z]=p||r.home;r.state='ground';r.dirty=true;r.k=1;r.m.position.set(x,height(x,z)+baseY(r),z)};
-const setItems=(tree,all)=>rocks.forEach(r=>{if(!!r.tree==tree&&r.state!='held'&&(all||!r.big||inZone(r)))putBack(r)});
-const inZone=r=>{const q=r.tree?GARDEN:ZONE;return r.state=='ground'&&hypot(r.m.position.x-q.x,r.m.position.z-q.z)<q.r};
+/* ---------- 오리 수영장 ---------- */
+// 줄무늬 받침 위 파란 접시에 물이 차 있고, 가운데 꼭대기 오리가 돌면서 물을 뿜는다
+const pool=grp(scene,POOL.x,0,POOL.z),ducks=[],PM={rim:mat('#4fb0d8',.35),red:mat('#d92b2f',.4),white:mat('#f7f7f4',.4),dome:mat('#f7f7f4',.35),orange:mat('#f58a1f',.4),green:mat('#a9cc33',.42),sky:mat('#6cc3e6',.35),ringR:mat('#dd3034',.4),beak:mat('#f7941d',.4),eye:mat('#ffffff',.25),pupil:mat('#101114',.12)};
+for(const k of['dome','orange','green','sky','ringR'])seeThrough(PM[k]);
+const lathe=(pts,m,p,n=72)=>mesh(new THREE.LatheGeometry(pts.map(q=>new THREE.Vector2(...q)),n),m,p);
+// 배 모양 몸통. 앞은 둥글고 뒤는 번호를 붙일 수 있게 납작하다
+const HULL=(x,s)=>{const u=min(1,abs(x)/(.56*s));return .57*s*Math.pow(1-Math.pow(u,3.6),1/3.6)};
+const hullG=(()=>{const n=40,rows=[[-.42,0],[-.42,.52],[-.4,.66],[-.34,.77],[-.2,.88],[0,.985],[.03,1.03],[.075,1.05],[.115,1.03],[.13,.97],[.14,.6]],p=[],ix=[];
+ rows.forEach(([y,s])=>{for(let i=0;i<n;i++){const a=i/n*PI*2,e=cos(a)>0?2:2/3.6,sx=sin(a),cz=cos(a);p.push(.56*s*sign(sx)*Math.pow(abs(sx),e==2?1:e),y,(cz>0?.62:.57)*s*sign(cz)*Math.pow(abs(cz),e==2?1:e))}});
+ for(let j=0;j<rows.length-1;j++)for(let i=0;i<n;i++){const a=j*n+i,b=j*n+(i+1)%n;ix.push(a,b,a+n,b,b+n,a+n)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();return g})();
+const ballG=[[8,5],[18,12],[28,18]].map(q=>new THREE.SphereGeometry(1,...q));   // 작은 부품일수록 성기게
+const egg=(m,p,x,y,z,a,b,c,rx=0,ry=0,rz=0)=>{const q=max(a,b,c),o=mesh(ballG[q<.04?0:q<.4?1:2],m,p,x,y,z,q>.17);o.scale.set(a,b,c);o.rotation.set(rx,ry,rz);return o};
+// 머리: 둥근 돔, 큰 눈, 위로 들린 부리, 정수리의 물구멍
+function duckHead(p,m){egg(m,p,0,.1,.02,.49,.53,.52);
+ for(const s of[-1,1]){const d=V(s*.74,.36,.58).normalize(),e=grp(p,d.x*.49,.1+d.y*.53,.02+d.z*.52),n=V(d.x/.49,d.y/.53,d.z/.52).normalize();e.quaternion.setFromUnitVectors(V(0,0,1),n);
+  egg(PM.eye,e,0,0,-.005,.158,.158,.035);egg(PM.pupil,e,0,0,.018,.113,.113,.026);egg(PM.eye,e,-.035,.045,.038,.026,.026,.012)}
+ egg(PM.beak,p,0,.235,.51,.185,.1,.12,-.3);egg(PM.beak,p,0,.335,.62,.15,.052,.2,-.95);egg(PM.beak,p,0,.21,.64,.145,.045,.17,-.12);egg(PM.pupil,p,0,.262,.625,.035,.035,.03);
+ for(let i=0;i<7;i++){const a=i*PI/3,q=i<6?.085:0;egg(M.dark,p,sin(a)*q,.1+.53*Math.sqrt(1-(q/.5)**2)-.004,.02+cos(a)*q,.012,.006,.012)}}
+function duck(color,num){const g=grp(scene),m=mat(color,.38);m.side=THREE.DoubleSide;mesh(hullG,m,g);duckHead(g,m);
+ for(const s of[-1,1])egg(m,g,s*.57,.15,-.1,.2,.055,.27,-.22,s*.35,s*.42);egg(m,g,0,.23,-.53,.2,.05,.2,.55);
+ // 뒤쪽 번호판은 몸통 곡면을 따라 휜다
+ const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#fff';x.beginPath();x.arc(128,128,124,0,7);x.fill();x.fillStyle=color;x.font='700 200px "Game Body",sans-serif';x.textAlign='center';x.textBaseline='middle';
+ const draw=()=>{x.fillText(num,128,140);t.needsUpdate=true},t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;document.fonts?document.fonts.load('700 200px "Game Body"',String(num)).then(draw,draw):draw();
+ const q=new THREE.PlaneGeometry(.35,.35,10,10),a=q.attributes.position;q.rotateY(PI);for(let i=0;i<a.count;i++){const y=a.getY(i)-.15,s=y<-.2?lerp(.77,.88,(y+.34)/.14):lerp(.88,.985,(y+.2)/.2);a.setY(i,y);a.setZ(i,-HULL(a.getX(i),s)-.008)}q.computeVertexNormals();
+ mesh(q,new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:.45}),g,0,0,0,false);
+ const w=new THREE.Mesh(new THREE.RingGeometry(.86,1,40).rotateX(-PI/2),new THREE.MeshBasicMaterial({color:'#fff',transparent:true,depthWrite:false}));w.visible=false;scene.add(w);
+ return{m:g,duck:true,wake:w,yaw:0,w:0,sc:1,top:1,state:'ground',vy:0,k:1}}
+// 받침, 접시, 가운데 분수
+const topper=(()=>{for(const[i,m]of[[0,PM.red],[1,PM.white],[2,PM.red]])lathe([[4.75-i*.16,i*.34-.06*!i],[4.59-i*.16,i*.34+.34]],m,pool);
+ lathe([[4.1,1],[4.7,1.06],[5.08,1.3],[5.2,1.5],[5.17,1.57],[5.08,1.6],[4.99,1.57],[4.86,1.35],[4.6,1.04],[4.3,.93],[0,.9]],PM.rim,pool,96);
+ for(const s of[-1,1]){egg(PM.green,pool,-4.75,.06,s*1.5,.95,.14,.7,0,s*.3)}
+ egg(PM.dome,pool,0,.9,0,1.7,1.35,1.7);
+ const f=mesh(new THREE.LatheGeometry([[.42,2],[.4,2.35],[.46,2.75],[.7,3.02],[1.1,3.2],[1.2,3.24],[1.18,3.29],[.7,3.14],[0,3.05]].map(q=>new THREE.Vector2(...q)),80),PM.orange,pool),p=f.geometry.attributes.position;
+ for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),d=hypot(x,z);if(d>.6){const k=1+.075*cos(atan2(x,z)*8)*(d-.6)/.6;p.setXYZ(i,x*k,p.getY(i)+.05*cos(atan2(x,z)*8)*(d-.6)/.6,z*k)}}f.geometry.computeVertexNormals();
+ // 잎: 줄기에서 휘어 올라가며 넓어진다
+ {const n=18,m=8,P=[],ix=[];for(let i=0;i<=n;i++){const t=i/n,w=t<.45?.17+t*.12:.224+.36*sin((t-.45)/.55*PI*.86)*(1-.35*t),cx=.95+t*t*1.7,cy=1.75+2.25*sin(t*1.75)*.98,a=atan2(2.25*1.75*cos(t*1.75),3.4*t);
+   for(const s of[1,-1])for(let j=0;j<=m;j++){const u=(j/m*2-1),h=(s*.085+.1*(1-u*u)*(t>.4?1:.3))*Math.sqrt(max(.02,1-(i==n?1:0)))*(abs(u)==1?0:1);P.push(cx-sin(a)*h,cy+cos(a)*h,u*w*(i==n?.1:1))}}
+  const r=2*(m+1);for(let i=0;i<n;i++)for(let k=0;k<2;k++)for(let j=0;j<m;j++){const a=i*r+k*(m+1)+j;ix.push(...(k?[a,a+r,a+1,a+1,a+r,a+r+1]:[a,a+1,a+r,a+1,a+r+1,a+r]))}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(ix);g.computeVertexNormals();PM.green.side=THREE.DoubleSide;const o=mesh(g,PM.green,pool);o.rotation.y=-.7}
+ const t=grp(pool,0,3.48,0);for(let i=0;i<8;i++){const o=mesh(new THREE.TorusGeometry(.72,.2,12,6,PI/4),i%2?PM.dome:PM.ringR,t);o.rotation.set(-PI/2,0,i*PI/4)}
+ const h=grp(t,0,.05,0);h.scale.setScalar(1.3);duckHead(h,PM.sky);return t})();
+const uT={value:0};
+{const m=new THREE.MeshStandardMaterial({color:'#58c4ea',roughness:.1,transparent:true,opacity:.8});m.onBeforeCompile=q=>{q.uniforms.uT=uT;q.vertexShader='varying vec2 vP;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position.xz;');
+  q.fragmentShader='varying vec2 vP;uniform float uT;\n'+q.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ float rr=length(vP),aa=atan(vP.x,vP.y)-uT*.22;vec2 w=vec2(rr*2.6,aa*7.);
+ float n1=sin(w.x+sin(w.y+uT*.9)*1.3+uT*.7),n2=sin(w.x*1.7-w.y*1.0+sin(w.x*1.1-uT)*1.2);
+ float ca=pow(1.-abs(n1+n2)*.5,7.);diffuseColor.rgb+=ca*.3;diffuseColor.a+=ca*.15;float ed=smoothstep(4.45,4.75,rr)+smoothstep(1.85,1.6,rr);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95),ed*.5);`)
+  .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(normal+vec3(n1,0.,n2)*.09);')};
+ const o=mesh(new THREE.CircleGeometry(4.8,72).rotateX(-PI/2),m,pool,0,WATER,0,false)}
+[['#2f8fd0',1],['#d3262b',2],['#a4c92f',3]].forEach(([c,n],i)=>{const d=duck(c,n);d.home=DUCKPOS[i];d.yaw0=[-1.2,-2,-.9][i];ducks.push(d);rocks.push(d)});
+// 물방울: 앞쪽 JN 개는 꼭대기 오리가 뿜는 물줄기, 나머지는 첨벙
+const JN=480,WN=JN+110,drops=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.055,0),new THREE.MeshStandardMaterial({color:'#dff6ff',emissive:'#7cc4e0',emissiveIntensity:.35,roughness:.15,transparent:true,opacity:.8}),WN),sp=Array.from({length:WN-JN},()=>({on:false,p:V(0,0,0),v:V(0,0,0),s:1}));drops.frustumCulled=false;scene.add(drops);let sq=0;
+function splash(x,z,n=40,y=WATER){while(n-->0){const d=sp[sq++%sp.length],a=Math.random()*PI*2,k=.6+Math.random()*1.5;d.on=true;d.p.set(x+sin(a)*.4,y+.05,z+cos(a)*.4);d.v.set(sin(a)*k,2+Math.random()*2.6,cos(a)*k);d.s=.6+Math.random()}}
+let party=0,flow=.35,spin=0;
+const swimming=()=>ducks.filter(d=>d.state=='swim').length;
+const dance=()=>{party=15;tune()};
+// 포크레인에서 가장 가까운 물가 자리. 오리를 놓거나 다시 뜰 때 쓴다
+function shore(){const a=atan2(ex.x-POOL.x,ex.z-POOL.z),D=hypot(ex.x-POOL.x,ex.z-POOL.z),d=clamp(D-4.6,2.3,3.6);return{a,D,d,x:POOL.x+sin(a)*d,z:POOL.z+cos(a)*d}}
+const called=()=>[digging1,wish,trip&&trip.rock].find(r=>r&&r.duck&&r.state=='swim');
+function stepSwim(r,dt){const p=r.m.position,dx=p.x-POOL.x,dz=p.z-POOL.z;let a=atan2(dx,dz),d=hypot(dx,dz),lane=3.15,w;const c=called(),q=shore();
+ if(c===r){const e=wrap(q.a-a);lane=q.d;w=clamp(e*2,-.55,.55);r.ready=abs(e)<.05&&abs(d-lane)<.15}
+ else{r.ready=false;w=.2+.05*swimming()+(party>0?.12:0);
+  // 앞 오리와 간격을 지키고, 뜨거나 놓을 자리는 비켜 준다
+  for(const o of ducks)if(o!==r&&o!==c&&o.state=='swim'){const g=((atan2(o.m.position.x-POOL.x,o.m.position.z-POOL.z)-a)%(2*PI)+2*PI)%(2*PI);w*=clamp((g-.42)/.5,0,1)}
+  if(c||ex.held&&ex.held.duck&&q.D<12)lane=q.d>3?2.3:3.8;
+  else for(const o of rocks)if(!o.duck&&o.state=='ground'){const x=o.m.position.x-POOL.x,z=o.m.position.z-POOL.z,k=hypot(x,z);if(k<4.5&&abs(wrap(atan2(x,z)-a-.2))<.75)lane=k>3?2.25:4.05}}
+ r.w=lerp(r.w,w,min(1,dt*2.5));const vr=clamp((lane-d)*1.4,-.9,.9);a+=r.w*dt;d=clamp(d+vr*dt,2.2,4.1);p.x=POOL.x+sin(a)*d;p.z=POOL.z+cos(a)*d;
+ const vx=cos(a)*r.w*d+sin(a)*vr,vz=-sin(a)*r.w*d+cos(a)*vr,go=hypot(vx,vz),T=uT.value*2.1+r.home[0];if(r.ready)r.yaw+=wrap(q.a-r.yaw)*min(1,dt*2.5);else if(go>.12)r.yaw+=wrap(atan2(vx,vz)-r.yaw)*min(1,dt*3);
+ r.vy+=((WATER+.24+sin(T)*.035-p.y)*34-r.vy*4.2)*dt;p.y+=r.vy*dt;r.m.rotation.set(sin(T*.9)*.05-clamp(r.vy,-1,1)*.12,r.yaw,sin(T*1.3)*.06,'YXZ');
+ const u=(uT.value*.55+r.home[1]*.13)%1;r.wake.position.set(p.x,WATER+.015,p.z);r.wake.scale.setScalar(.6+u*.55);r.wake.material.opacity=(1-u)*.55}
+let had=0;
+function stepPool(dt){uT.value+=dt;party=max(0,party-dt);const n=swimming();if(n==3&&had<3)dance();had=n;ducks.forEach(r=>r.wake.visible=r.state=='swim');
+ flow=lerp(flow,party>0?1:.4+n*.13,min(1,dt*1.2));const rate=.5+flow*1.5;spin+=rate*dt;topper.rotation.y=spin;topper.position.y=3.48+flow*.06*sin(uT.value*3);
+ const put=(i,s)=>{pm.scale.setScalar(s);pm.updateMatrix();drops.setMatrixAt(i,pm.matrix)};pm.rotation.set(0,0,0);
+ // 물줄기: 뿜은 순간의 방향을 그대로 날아가므로 나선으로 퍼진다
+ const out=1.35+flow*1.35,up=1.5+flow*1.4,end=(up+Math.sqrt(up*up+2*7*(3.5-WATER)))/7;
+ for(let i=0;i<JN;i++){const arm=i%4,h=(i*.618034)%1,h2=(i*.7548777)%1,t=((uT.value*.95+(floor(i/4)+h*.8)/(JN/4)*end)%end),a=spin-rate*t+arm*PI/2,d=.85+out*t*(.95+h2*.1);pm.position.set(POOL.x+sin(a)*d+(h-.5)*.09*t,3.5+up*t-3.5*t*t+(h2-.5)*.1*t,POOL.z+cos(a)*d);put(i,d>4.7?0:.55+h*.6)}
+ sp.forEach((d,i)=>{if(d.on){d.v.y-=9.8*dt;d.p.addScaledVector(d.v,dt);if(d.p.y<max(floorAt(d.p.x,d.p.z),inPool(d.p.x,d.p.z)?WATER:0))d.on=false}pm.position.copy(d.p);put(JN+i,d.on?d.s*1.25:0)});pm.scale.setScalar(1);drops.instanceMatrix.needsUpdate=true}
+
+const kind=r=>r.duck?'duck':r.tree?'tree':'rock',baseY=r=>r.duck?.42:r.tree?0:.4,mine=r=>kind(r)==job,moving=()=>job in ITEM,area=()=>ITEM[job].at,need=()=>job=='duck'?3:5;
+// 옮기는 것마다 쓰는 말과 놓을 자리
+const ITEM={rock:{at:ZONE,get:'바위 들기',put:'바위 놓기',geting:'바위 드는 중',puting:'바위 놓는 중',to:'바위로',home:'동그라미로'},tree:{at:GARDEN,get:'나무 뜨기',put:'나무 심기',geting:'나무 뜨는 중',puting:'나무 심는 중',to:'나무로',home:'꽃밭으로'},duck:{at:POOL,get:'오리 뜨기',put:'오리 내려놓기',geting:'오리 뜨는 중',puting:'오리 놓는 중',to:'오리로',home:'수영장으로'}};
+const putBack=(r,p)=>{const[x,z]=p||r.home;r.state='ground';r.dirty=true;r.k=1;r.m.position.set(x,floorAt(x,z)+baseY(r),z);if(r.duck){r.vy=r.w=0;r.yaw=r.yaw0;r.m.rotation.set(0,r.yaw,0)}};
+const setItems=(k,all)=>rocks.forEach(r=>{if(kind(r)==k&&r.state!='held'&&(all||!r.big||inZone(r)))putBack(r)});
+const inZone=r=>{if(r.duck)return r.state=='swim';const q=r.tree?GARDEN:ZONE;return r.state=='ground'&&hypot(r.m.position.x-q.x,r.m.position.z-q.z)<q.r};
 const done=()=>rocks.filter(r=>mine(r)&&inZone(r)).length;
 const axis=V(1,0,0);
+// 수영장 테두리에 걸친 것은 안이나 밖으로 옮긴다
+function keepOff(p){const d=poolD(p.x,p.z);if(d>=5.95)return;const k=d<2.2?2.2:d<4?d:d<POOL.r?4:5.95;if(k==d)return;if(d<.01){p.x=POOL.x-k;return}p.x=POOL.x+(p.x-POOL.x)*k/d;p.z=POOL.z+(p.z-POOL.z)*k/d}
 function stepRocks(dt){for(const r of rocks){const p=r.m.position;let lx=0,lz=0;
  if(r.state=='held'){where(pocket,v1);r.k=min(1,r.k+dt*2.2);if(r.k<1)p.lerp(v1,min(1,dt*9));else p.copy(v1);
-  const y=ex.yaw+ex.up;if(r.tree){lx=sin(y)*.95;lz=cos(y)*.95}else r.m.rotation.set(0,y,0);if(R()<72*D2R){r.state='fall';r.vy=0;ex.held=null}}
- else if(r.state=='fall'){r.vy-=9.8*dt;p.y+=r.vy*dt;const h=height(p.x,p.z)+baseY(r);if(p.y<=h){p.y=h;r.state='ground';sfx('thud');if(r.tree){sfx('leaf');each(p.x,p.z,1.1,k=>W[k]=1);spill(p.x,p.y+.3,p.z,10,.7)}}}
- else{p.y=height(p.x,p.z)+baseY(r);const dx=p.x-ex.x,dz=p.z-ex.z,d=hypot(dx,dz)||1;
+  const y=ex.yaw+ex.up;if(r.tree){lx=sin(y)*.95;lz=cos(y)*.95}else{r.m.rotation.set(0,y,0);r.yaw=y}if(R()<72*D2R){r.state='fall';r.vy=0;ex.held=null}}
+ else if(r.state=='fall'){r.vy-=9.8*dt;p.y+=r.vy*dt;const wet=inPool(p.x,p.z);
+  if(r.duck&&wet){if(p.y<=WATER+.1){r.state='swim';r.vy=max(r.vy,-3);r.w=0;splash(p.x,p.z,55);sfx('splash');sfx('quack')}continue}
+  if(wet&&p.y<WATER+.3&&!r.wet){r.wet=true;splash(p.x,p.z,55);sfx('splash')}
+  const h=floorAt(p.x,p.z)+baseY(r);if(p.y<=h){p.y=h;r.state='ground';r.wet=false;if(!wet)sfx('thud');if(r.tree&&!wet){sfx('leaf');each(p.x,p.z,1.1,k=>W[k]=1);spill(p.x,p.y+.3,p.z,10,.7)}}}
+ else{if(r.state=='swim')stepSwim(r,dt);else{keepOff(p);p.y=floorAt(p.x,p.z)+baseY(r)}const dx=p.x-ex.x,dz=p.z-ex.z,d=hypot(dx,dz)||1;
   // 바위는 밀려나고, 나무는 휘었다가 다시 선다
   if(r.tree){let f=clamp((3.4-d)/1.4,0,1)*1.35,ux=dx/d,uz=dz/d;if(r===digging1){f=.5;}lx=ux*f;lz=uz*f}
-  else if(d<2.3){p.x+=dx/d*(2.3-d);p.z+=dz/d*(2.3-d)}
+  else if(d<2.3&&r.state!='swim'){p.x+=dx/d*(2.3-d);p.z+=dz/d*(2.3-d)}
   const tx=p.x-truck.position.x;if(abs(tx)<2.1&&abs(p.z-truck.position.z)<5)p.x=truck.position.x+(tx<0?-2.1:2.1);
   {const q=hypot(p.x,p.z);if(q>98){p.x*=98/q;p.z*=98/q}}
   if(!ex.held&&!auto.length&&(r.tree||ex.fill<.35)&&R()>98*D2R&&R()<200*D2R){where(pocket,v1);if(v1.distanceTo(p)<(r.big?1.4:r.tree?1.05:.95))grab(r)}}
  if(r.tree){const q=min(1,dt*5);r.lx=lerp(r.lx,lx,q);r.lz=lerp(r.lz,lz,q);const l=hypot(r.lx,r.lz);if(l>.001)r.m.quaternion.setFromAxisAngle(axis.set(r.lz/l,0,-r.lx/l),l);else r.m.quaternion.identity();if(r.big&&(r.dirty||r.state!='ground'||l>.001)){r.dirty=l>.001||r.state!='ground';drawBig(r)}}}}
 let digging1=null,deep=false;   // 지금 뿌리를 파고 있는 나무
-function grab(r){const p=r.m.position;r.state='held';r.k=0;ex.held=r;ex.fill=0;sfx('thud');
- if(r.tree){sfx('leaf');const q=r.big?1.7:1.2;each(p.x,p.z,q,(k,d)=>{H[k]=max(FLOOR,H[k]-(r.big?.75:.5)*smooth(clamp((q-d)/.8,0,1)));W[k]=1});touchSoil(p.x,p.z,3);spill(p.x,p.y+.4,p.z,r.big?45:26,r.big?.9:.6)}}
+function grab(r){const p=r.m.position;const wet=inPool(p.x,p.z);r.state='held';r.k=0;ex.held=r;ex.fill=0;sfx(wet?'splash':'thud');if(wet)splash(p.x,p.z,25);if(r.duck)sfx('quack');
+ if(r.tree){sfx('leaf');if(wet)return;const q=r.big?1.7:1.2;each(p.x,p.z,q,(k,d)=>{H[k]=max(FLOOR,H[k]-(r.big?.75:.5)*smooth(clamp((q-d)/.8,0,1)));W[k]=1});touchSoil(p.x,p.z,3);spill(p.x,p.y+.4,p.z,r.big?45:26,r.big?.9:.6)}}
 
 /* ---------- 흙가루 ---------- */
 const DN=160,dust=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.11,0),M.soil,DN),dp=Array.from({length:DN},()=>({on:false,p:V(0,-9,0),v:V(0,0,0),s:1}));dust.frustumCulled=false;dust.castShadow=true;scene.add(dust);let dq=0;
 function spill(x,y,z,n,sp=.5){while(n-->0){const d=dp[dq++%DN];d.on=true;d.p.set(x+(Math.random()-.5)*sp*2,y,z+(Math.random()-.5)*sp*2);d.v.set((Math.random()-.5),-Math.random()*2,(Math.random()-.5));d.s=.6+Math.random()*1.1}}
-function stepDust(dt){dp.forEach((d,i)=>{if(d.on){d.v.y-=9.8*dt;d.p.addScaledVector(d.v,dt);let h=height(d.p.x,d.p.z);if(inBed(d.p))h=1.5;if(d.p.y<h)d.on=false}pm.position.copy(d.p);pm.rotation.set(i,i*2,0);pm.scale.setScalar(d.on?d.s:0);pm.updateMatrix();dust.setMatrixAt(i,pm.matrix)});pm.scale.setScalar(1);dust.instanceMatrix.needsUpdate=true}
+function stepDust(dt){dp.forEach((d,i)=>{if(d.on){d.v.y-=9.8*dt;d.p.addScaledVector(d.v,dt);let h=floorAt(d.p.x,d.p.z);if(inBed(d.p))h=1.5;if(d.p.y<h)d.on=false}pm.position.copy(d.p);pm.rotation.set(i,i*2,0);pm.scale.setScalar(d.on?d.s:0);pm.updateMatrix();dust.setMatrixAt(i,pm.matrix)});pm.scale.setScalar(1);dust.instanceMatrix.needsUpdate=true}
 
 /* ---------- 땅 위 표시 ---------- */
 const mk=c=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.85,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
@@ -253,7 +345,7 @@ const guide=new THREE.Mesh(arrowG.clone().rotateX(PI/2),new THREE.MeshBasicMater
 /* ---------- 소리 ---------- */
 // 첫 터치 뒤로는 엔진과 바람 소리가 늘 깔리고, 움직이는 것마다 제 소리가 있다.
 // 아이패드 스피커는 아주 낮은 소리를 못 내므로 모든 소리에 150Hz 위 성분을 넣는다.
-let ac,out,eg,ef,hg,ho,sg,ng,nf,wg,rg,kg,ko,soilBus,noiseBuf,grainT=0,eo=[];
+let ac,out,eg,ef,hg,ho,sg,ng,nf,wg,rg,kg,ko,soilBus,pg,mg,noiseBuf,grainT=0,eo=[];
 function audio(){if(ac){if(ac.state!='running')ac.resume();return}const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();
  // 여러 소리가 겹쳐도 갑자기 커지지 않게 누른다
  out=ac.createDynamicsCompressor();out.threshold.value=-20;out.ratio.value=8;out.attack.value=.004;out.release.value=.25;out.connect(ac.destination);
@@ -265,6 +357,7 @@ function audio(){if(ac){if(ac.state!='running')ac.resume();return}const A=window
  hg=G();ho=O('triangle',210,hg);O('triangle',421,G(.3,hg));sg=G();O('triangle',277,sg);O('triangle',556,G(.25,sg));
  wg=G();noise(F('lowpass',520,wg),1);rg=G();noise(F('bandpass',260,rg),2);
  kg=G();const kf=F('lowpass',620,kg);ko=[[O('sawtooth',58,G(.5,kf)),58],[O('sawtooth',117,G(.35,kf)),117]];noise(G(.12,kf),3);
+ pg=G();noise(F('bandpass',1500,pg),2.5);noise(F('bandpass',620,G(.5,pg)),.5);mg=G();
  soilBus=G(2.4);ng=G(0,soilBus);nf=F('lowpass',420,ng);noise(nf,4)}
 // 흙 알갱이, 궤도 마디처럼 짧게 부딪히는 소리 하나
 function grain(t,hz,len,g,Q=1.1){const n=ac.createBufferSource(),f=ac.createBiquadFilter(),q=ac.createGain();n.buffer=noiseBuf;f.type='bandpass';f.frequency.value=hz;f.Q.value=Q;
@@ -276,32 +369,44 @@ function stepSound(busy){if(!ac)return;if(paused||!playing){armMove=swingMove=di
  set(hg.gain,f*armMove*.09,.08);set(ho.frequency,200+armMove*50,.12);set(sg.gain,f*swingMove*.08,.08);
  const roll=live?min(1,(abs(ex.v)+abs(ex.turn)*2)/3):0;set(rg.gain,f*roll*.5);
  if(live){const tr=abs(ex.travel[0])+abs(ex.travel[1]);clink+=min(.3,abs(tr-rolled));rolled=tr;if(clink>.5){clink=0;if(f){grain(t,340,.09,f*.4);grain(t+.02,1500,.05,f*.12,4)}}}
+ // 수영장에 가까이 갈수록 분수 소리가 들린다
+ set(pg.gain,live?f*(.05+flow*.09)/(1+(poolD(ex.x,ex.z)/11)**2):0,.3);set(mg.gain,live?f:0,.08);
  const moving=tk.state!='wait',far=1/(1+(hypot(truck.position.x-ex.x,truck.position.z-ex.z)/22)**2);set(kg.gain,e*far*(moving?.3+tk.v/8*.35:.1),.2);ko.forEach(([o,b])=>set(o.frequency,b*(moving?1.05+tk.v*.07:1),.25));
  const w=max(digging,pouring*.6);
  set(nf.frequency,digging>pouring?380:900,.08);set(ng.gain,f*w*.55,.07);
  if(f&&w>.15&&t>grainT){grainT=t+.03+Math.random()*.05;digging>pouring?grain(t,500+Math.random()*1100,.07+Math.random()*.09,f*digging*(.25+Math.random()*.4)):grain(t,1100+Math.random()*1700,.04+Math.random()*.05,f*pouring*(.12+Math.random()*.22))}
  digging*=.9;pouring*=.9}
 function sfx(k){if(!ac||opt.mute)return;const f=opt.fx/100,t=ac.currentTime;if(!f)return;
- if(k=='thud'){grain(t,210,.28,f*.9);grain(t,620,.12,f*.4)}if(k=='leaf'){for(let i=0;i<9;i++)grain(t+i*.05+Math.random()*.03,2600+Math.random()*2200,.09,f*(.12+Math.random()*.12),.8);return}if(k=='brake'){grain(t,2400,.5,f*.16,.7);return}
+ if(k=='thud'){grain(t,210,.28,f*.9);grain(t,620,.12,f*.4)}if(k=='leaf'){for(let i=0;i<9;i++)grain(t+i*.05+Math.random()*.03,2600+Math.random()*2200,.09,f*(.12+Math.random()*.12),.8);return}if(k=='splash'){for(let i=0;i<16;i++)grain(t+i*i*.0035+Math.random()*.02,700+Math.random()*1900,.1+Math.random()*.12,f*.34*(1-i/20),.8);return}
+ // 오리 소리: 짧고 부드럽게 두 번
+ if(k=='quack'){for(const[at,h]of[[.1,430],[.32,390]]){const o=ac.createOscillator(),b=ac.createBiquadFilter(),q=ac.createGain();o.type='sawtooth';o.frequency.setValueAtTime(h*.9,t+at);o.frequency.linearRampToValueAtTime(h*1.1,t+at+.04);o.frequency.linearRampToValueAtTime(h*.75,t+at+.17);b.type='bandpass';b.frequency.value=1150;b.Q.value=2.2;q.gain.setValueAtTime(0,t+at);q.gain.linearRampToValueAtTime(f*.3,t+at+.03);q.gain.exponentialRampToValueAtTime(.0001,t+at+.18);o.connect(b).connect(q).connect(out);o.start(t+at);o.stop(t+at+.2)}return}
+ if(k=='brake'){grain(t,2400,.5,f*.16,.7);return}
  for(const[hz,at,len,g]of k=='done'?[[523,0,.5,.2],[659,.18,.5,.2],[784,.36,.8,.2]]:k=='count'?[[587,0,.4,.18]]:k=='tap'?[[392,0,.1,.12]]:[[110,0,.22,.3]]){const o=ac.createOscillator(),q=ac.createGain();o.frequency.value=hz;q.gain.setValueAtTime(0,t+at);q.gain.linearRampToValueAtTime(g*f,t+at+.02);q.gain.exponentialRampToValueAtTime(.0001,t+at+len);o.connect(q).connect(out);o.start(t+at);o.stop(t+at+len+.05)}}
+
+// 오르골 가락. 오리 세 마리가 다 모이거나 분수를 누르면 한 번 흐른다
+let tuneEnd=0;
+function tune(){if(!ac||ac.currentTime<tuneEnd)return;const t0=ac.currentTime+1.3,b=.3,N='G4 C5 E5 C5 D5 E5 D5 - E5 G5 A5 G5 E5 D5 C5 - A4 C5 D5 C5 E5 D5 C5 - D5 E5 G5 E5 D5 A4 C5 -'.split(' ');tuneEnd=t0+N.length*b+.8;
+ const hz=n=>261.63*2**(({C:0,D:2,E:4,G:7,A:9})[n[0]]/12+(+n[1]-4)),play=(h,at,g,len)=>{for(const[m,v]of[[1,1],[3,.12]]){const o=ac.createOscillator(),q=ac.createGain();o.frequency.value=h*m;q.gain.setValueAtTime(0,at);q.gain.linearRampToValueAtTime(g*v,at+.012);q.gain.exponentialRampToValueAtTime(.0001,at+len/m);o.connect(q).connect(mg);o.start(at);o.stop(at+len+.05)}};
+ N.forEach((n,i)=>{if(n!='-')play(hz(n),t0+i*b,.16,1.1);if(i%4==0)play([130.8,174.6,130.8,196,174.6,130.8,196,130.8][i/4]*2,t0+i*b,.09,1.4)})}
 
 /* ---------- 작업 ---------- */
 const JOBS={truck:{name:'트럭에 흙 싣기',ic:'local_shipping',spot:[1.2,0,0],next:'pit',end:'트럭에 흙을 다 실었어요'},
  pit:{name:'구덩이 메우기',ic:'landscape',spot:[-16,7,0],next:'rock',end:'구덩이를 다 메웠어요'},
  rock:{name:'바위 옮기기',ic:'front_loader',spot:[-4,-6.5,PI],next:'tree',end:'바위를 다 옮겼어요'},
- tree:{name:'나무 옮겨 심기',ic:'park',spot:[-27,-10.5,0],next:'truck',end:'나무를 다 옮겨 심었어요'},
+ tree:{name:'나무 옮겨 심기',ic:'park',spot:[-27,-10.5,0],next:'duck',end:'나무를 다 옮겨 심었어요'},
+ duck:{name:'오리 수영장',ic:'pool',spot:[15.5,3.5,PI/2],next:'truck',end:'오리가 모두 수영해요'},
  free:{name:'자유롭게 놀기',ic:'explore',spot:[1.2,0,0]}};
 let job='free',playing=false,paused=false,finished=false,count=0;
 function setup(){finished=false;trip=wish=null;$('done').hidden=true;tk.t=0;
  let v=0;if(job=='truck'||job=='free'){each(PILE_A.x,PILE_A.z,PILE_A.r,k=>v+=max(0,H[k]),true);if(v*C*C<30)makePile(PILE_A)}
  if(job=='truck'&&tk.state=='wait')tk.load=0;
  if(job=='pit'){v=0;each(PILE_B.x,PILE_B.z,PILE_B.r,k=>v+=max(0,H[k]),true);if(v*C*C<30)makePile(PILE_B);makePit();pitFull=pitHole();rocks.forEach((r,i)=>{if(r.state=='ground'&&(i<3||inPit(r)))putBack(r,[[-9.5,15.5],[-22.5,18.5],[-10.5,20]][i])})}
- if(job=='rock'){setItems(false)}
- if(job=='tree')setItems(true);
+ if(moving())setItems(job,job=='duck');
+ if(job=='duck')rocks.forEach(r=>{if(!r.duck&&r.state!='held'&&inPool(r.m.position.x,r.m.position.z))putBack(r)});
  if(moving()&&ex.held&&mine(ex.held)){const q=ex.held;ex.held=null;putBack(q)}
  count=progress();$('jobname').textContent=JOBS[job].name;$('next').textContent=JOBS[job].next?'다음: '+JOBS[JOBS[job].next].name:'';$('next').hidden=!JOBS[job].next;
- $('dots').hidden=!(job=='truck'||moving());$('bar').hidden=job!='pit';$('dots').innerHTML=Array(5).fill(`<i>${icon('check')}</i>`).join('');lastHud=''}
-const progress=()=>job=='truck'?(finished?CAP:tk.state=='wait'?min(CAP,floor(tk.load+.06)):0):moving()?min(5,done()):job=='pit'?clamp((1-pitHole()/pitFull)/.76+rocks.filter(inPit).length*.1,0,1):0;
+ $('dots').hidden=!(job=='truck'||moving());$('bar').hidden=job!='pit';$('dots').innerHTML=Array(need()).fill(`<i>${icon('check')}</i>`).join('');lastHud=''}
+const progress=()=>job=='truck'?(finished?CAP:tk.state=='wait'?min(CAP,floor(tk.load+.06)):0):moving()?min(need(),done()):job=='pit'?clamp((1-pitHole()/pitFull)/.76+rocks.filter(inPit).length*.1,0,1):0;
 function place(){const s=JOBS[job].spot;cancel();trip=wish=null;ex.x=s[0];ex.z=s[1];ex.yaw=s[2];ex.up=0;ex.v=ex.turn=0;ex.y=height(ex.x,ex.z);Object.assign(ex,CARRY());cam.snap=true;cam.off=cam.pitch=cam.offT=cam.pitT=cam.vo=cam.vp=0;cam.zoom=1}
 function finish(){if(finished)return;finished=true;sfx('done');$('donename').textContent=JOBS[job].end;$('go').textContent='다음: '+JOBS[JOBS[job].next].name;$('done').hidden=false}
 function start(j,move=true){job=j;playing=true;paused=false;setup();if(move)place();ui()}
@@ -320,9 +425,9 @@ function findSoil(){let best=null;const wide=job=='truck'||job=='pit';
   const h=height(x,z)-ex.y,sc=min(h,2)-o*.012-abs(r-6.6)*.08;if(!best||sc>best.sc)best={r,up,h,sc}}return best}
 function autoDig(){const t=findSoil();if(!t)return;digYaw=ex.up=wrap(ex.up);digYaw=t.up;const{r,up,h}=t,k=x=>x*D2R,top=max(h,0);busyName='파는 중';
  auto=[step(()=>({...reach(r+.7,top+.7,k(78)),up}),0),step(()=>({...reach(r+.6,h-.45,k(84)),up}),.9),step(()=>({...reach(r-.9,h-.6,k(118)),up}),1.5),step(()=>({...reach(r-1.5,h+.3,k(172)),up}),1.1,()=>{if(ex.fill>.12&&!ex.held)ex.fill=1}),swingTo(up)]}
-function autoRock(r){const p=polar(r.m.position.x,r.m.position.z),h=r.m.position.y-baseY(r)-ex.y,k=x=>x*D2R,up=p.up,d=p.d;busyName=r.tree?'나무 뜨는 중':'바위 드는 중';noDig=true;digYaw=null;
- if(r.tree){deep=true;digging1=r;auto=[step(()=>({...reach(d+.5,h+1.1,k(80)),up}),0),step(()=>({...reach(d+.55,h-.5,k(92)),up}),1.2),step(()=>({...reach(d+.1,h-.55,k(128)),up}),1.5,()=>{if(!ex.held&&r.state=='ground')grab(r);digging1=null;deep=false}),step(()=>({...reach(d-.6,h+1,k(182)),up}),1.5),swingTo(up)];return}
- auto=[step(()=>({...reach(d+1.1,h+.9,k(74)),up}),0),step(()=>({...reach(d+.95,h+.06,k(88)),up}),1),step(()=>({...reach(d+.35,h+.06,k(125)),up}),1.2),step(()=>({...reach(d-.3,h+.7,k(180)),up}),1.1,()=>{if(!ex.held&&r.state=='ground')grab(r)}),swingTo(up)]}
+function autoRock(r){const p=polar(r.m.position.x,r.m.position.z),h=r.m.position.y-baseY(r)-ex.y,k=x=>x*D2R,up=p.up,d=p.d;busyName=ITEM[kind(r)].geting;if(r.duck)digging1=r;noDig=true;digYaw=null;
+ if(r.tree){deep=true;digging1=r;auto=[step(()=>({...reach(d+.5,h+1.1,k(80)),up}),0),step(()=>({...reach(d+.55,h-.5,k(92)),up}),1.2),step(()=>({...reach(d+.1,h-.55,k(128)),up}),1.5,()=>{if(!ex.held&&(r.state=='ground'||r.state=='swim'))grab(r);digging1=null;deep=false}),step(()=>({...reach(d-.6,h+1,k(182)),up}),1.5),swingTo(up)];return}
+ auto=[step(()=>({...reach(d+1.1,h+.9,k(74)),up}),0),step(()=>({...reach(d+.95,h+.06,k(88)),up}),1),step(()=>({...reach(d+.35,h+.06,k(125)),up}),1.2),step(()=>({...reach(d-.3,h+.7,k(180)),up}),1.1,()=>{if(!ex.held&&(r.state=='ground'||r.state=='swim'))grab(r)}),swingTo(up)]}
 function autoDump(p,y,name,back){const r=clamp(p.d,4.6,8),up=p.up,k=x=>x*D2R;busyName=name;
  // 바가지 가운데가 목표 위에 오도록 핀 위치 기준으로 잡는다
  const q=(rr,dy=0)=>reach(r+L3*cos(rr)*.5,y+dy-L3*sin(rr)*.5+L3*.5,rr);
@@ -332,14 +437,17 @@ function lowPit(){let b=null;each(PIT.x,PIT.z,PIT.r-.6,(k)=>{const x=gx(k%N),z=g
 let trip=null,driveT=0,wish=null;   // wish: 화면에서 눌러 고른 바위
 const inPit=r=>r.state=='ground'&&hypot(r.m.position.x-PIT.x,r.m.position.z-PIT.z)<PIT.r;
 // 고른 바위를 뜰 때까지 한 단계씩: 들고 있던 것 내려놓기 > 가까이 가기 > 뜨기
-function fetchRock(){const r=wish,p=polar(r.m.position.x,r.m.position.z);if(r.state=='fall')return;if(r.state=='held'){wish=null;return}
+const aim=r=>r.state=='swim'?shore():r.m.position;   // 헤엄치는 오리는 가까운 물가로 부른다
+function fetchRock(){const r=wish,w=aim(r),p=polar(w.x,w.z);if(r.state=='fall')return;if(r.state=='held'){wish=null;return}
  if(ex.held||ex.fill>.25){const t=choose();if(t.go)t.go();else autoDump({d:6.4,up:ex.up},1.5,'붓는 중');return}
- if(near(p,4.3,7.5)){wish=null;autoRock(r)}else setOff({x:r.m.position.x,z:r.m.position.z,rock:r,to:r.tree?'나무로':'바위로'})}
+ if(near(p,4.3,7.5)){if(r.state=='swim'&&!r.ready)return;wish=null;autoRock(r)}else setOff({x:w.x,z:w.z,rock:r,to:ITEM[kind(r)].to})}
 function pickRock(px,py){let b=null;const hit=(x,y,z,rad)=>{v2.set(x,y,z).project(camera);if(v2.z>1)return 9;const size=innerHeight/(2*Math.tan(camera.fov*D2R/2)*hypot(camera.position.x-x,camera.position.y-y,camera.position.z-z))*rad;return hypot((v2.x+1)/2*innerWidth-px,(1-v2.y)/2*innerHeight-py)/max(rad<1?36:30,size*1.25)};
- for(const r of rocks){if(r.state!='ground')continue;const{x,y,z}=r.m.position,k=r.sc,q=r.big?min(hit(x,y+3.7*k,z,2.2*k),hit(x,y+1.2*k,z,.7*k)):r.tree?min(hit(x,y+2.3,z,1.15),hit(x,y+.8,z,.6)):hit(x,y,z,.75);
+ for(const r of rocks){if(r.state!='ground'&&r.state!='swim')continue;const{x,y,z}=r.m.position,k=r.sc,q=r.big?min(hit(x,y+3.7*k,z,2.2*k),hit(x,y+1.2*k,z,.7*k)):r.tree?min(hit(x,y+2.3,z,1.15),hit(x,y+.8,z,.6)):hit(x,y,z,.75);
   // 겹쳐 보이면 앞에 있는 것을 고른다
   if(q<1){const d=(q<.8?0:1e4)+camera.position.distanceTo(r.m.position);if(!b||d<b.d)b={d,r}}}
- if(!b)return false;
+ // 분수를 누르면 노래하며 물을 높이 뿜는다
+ if(!b){if(hit(POOL.x,3,POOL.z,1.5)<1){sfx('quack');dance();return true}return false}
+ if(b.r.duck)sfx('quack');
  cancel();trip=null;wish=b.r;sfx('tap');return true}
 function decide(){
  if(trip||wish&&!auto.length)return{name:'가는 중'};
@@ -347,23 +455,24 @@ function decide(){
  const t=choose(),g=goal(t);return g?{name:g.to+' 가기',go:()=>setOff(g),g}:t}
 function setOff(g){auto=[step(()=>({...CARRY(),up:0}),.6)];busyName='가는 중';trip={...g,t:0,max:hypot(g.x-ex.x,g.z-ex.z)/(opt.slow?1:2)+14}}
 function pilot(dt){const p=trip,d=hypot(p.x-ex.x,p.z-ex.z);p.t+=dt;
- if(p.rock){p.x=p.rock.m.position.x;p.z=p.rock.m.position.z}
+ if(p.rock){const w=aim(p.rock);p.x=w.x;p.z=w.z}
  if(p.spot?d<.5||p.turning:p.rock?near(polar(p.x,p.z),4.4,7.3):!goal(choose())){if(!p.spot){trip=null;return[0,0]}p.turning=true;const e=wrap(JOBS[job].spot[2]-ex.yaw);if(abs(e)<.05){trip=null;return[0,0]}return[0,clamp(e*2.5,-1,1)]}
  if(p.t>p.max){ // 무언가에 걸려 오래 걸리면 바로 옮겨 준다
-  if(p.spot)[ex.x,ex.z,ex.yaw]=JOBS[job].spot;else if(hypot(p.x,p.z)>40){const a=atan2(ex.x-p.x,ex.z-p.z);ex.x=p.x+sin(a)*6.4;ex.z=p.z+cos(a)*6.4;ex.yaw=a+PI}else{const a=atan2(-4-p.x,-4-p.z);ex.x=min(4.5,p.x+sin(a)*6.4);ex.z=p.z+cos(a)*6.4;ex.yaw=atan2(p.x-ex.x,p.z-ex.z)}ex.up=ex.v=ex.turn=0;cancel();trip=null;return[0,0]}
+  if(p.spot)[ex.x,ex.z,ex.yaw]=JOBS[job].spot;else if(poolD(p.x,p.z)<6.5)[ex.x,ex.z,ex.yaw]=JOBS.duck.spot;else if(p.x>11&&hypot(p.x,p.z)<=40){const s=sign(POOL.z-p.z);ex.x=p.x;ex.z=p.z+s*6.4;ex.yaw=s>0?PI:0}else if(hypot(p.x,p.z)>40){const a=atan2(ex.x-p.x,ex.z-p.z);ex.x=p.x+sin(a)*6.4;ex.z=p.z+cos(a)*6.4;ex.yaw=a+PI}else{const a=atan2(-4-p.x,-4-p.z);ex.x=min(4.5,p.x+sin(a)*6.4);ex.z=p.z+cos(a)*6.4;ex.yaw=atan2(p.x-ex.x,p.z-ex.z)}ex.up=ex.v=ex.turn=0;cancel();trip=null;return[0,0]}
  if(!p.spot&&!p.pile&&d<4.6)return[-.7,0];
  const w=detour(p.x,p.z)||p,e=wrap(atan2(w.x-ex.x,w.z-ex.z)-ex.yaw);return[abs(e)<.5?clamp((w==p?d:9)*.8,.25,1):0,clamp(e*2.5,-1,1)]}
 function choose(){
  if(auto.length&&!trip)return{name:busyName};
- if(ex.held){const T=ex.held.tree,q=area(),m=moving()&&mine(ex.held),ing=T?'나무 심는 중':'바위 놓는 중',front=()=>autoDump({d:6.4,up:ex.up},.9,ing);
-  if(m&&near(polar(q.x,q.z),4.4,8)){const n=done(),t=n*2.4,p=polar(q.x+(n?cos(t)*1.9:0),q.z+(n?sin(t)*1.9:0));return{name:T?'나무 심기':'바위 놓기',go:()=>autoDump(p,.9,ing)}}
+ if(ex.held&&ex.held.duck){const q=shore();return q.D<=11.6?{name:'수영장에 넣기',go:()=>autoDump(polar(q.x,q.z),2.5,'수영장에 넣는 중')}:{name:ITEM.duck.put,far:true,go:()=>autoDump({d:6.4,up:ex.up},.9,ITEM.duck.puting)}}
+ if(ex.held){const T=ex.held.tree,I=ITEM[kind(ex.held)],m=moving()&&mine(ex.held),q=m&&I.at,ing=I.puting,front=()=>autoDump({d:6.4,up:ex.up},.9,ing);
+  if(m&&near(polar(q.x,q.z),4.4,8)){const n=done(),t=n*2.4,p=polar(q.x+(n?cos(t)*1.9:0),q.z+(n?sin(t)*1.9:0));return{name:I.put,go:()=>autoDump(p,.9,ing)}}
   if(job=='pit'){const l=lowPit();return{name:T?'구덩이에 심기':'구덩이에 넣기',far:!l,go:()=>l?autoDump(polar(l.x,l.z),1.2,ing):front()}}
-  return{name:T?'나무 심기':'바위 놓기',far:m,go:front}}
+  return{name:I.put,far:m,go:front}}
  if(ex.fill>.25){const b=bedPos();if(near(b)&&tk.state=='wait'&&tk.load<CAP-.06)return{name:'트럭에 붓기',go:()=>autoDump(b,3.2,'트럭에 붓는 중',digYaw)};
   if(job=='truck'&&tk.state!='wait'&&near(polar(ROAD,TZ-1.1)))return{name:'트럭 기다리기',wait:true};
   if(job=='pit'){const l=lowPit();if(l)return{name:'구덩이에 붓기',go:()=>autoDump(polar(l.x,l.z),1.2,'붓는 중',digYaw)}}
   return{name:'붓기',far:job!='free',go:()=>autoDump({d:6.4,up:ex.up},max(1,height(...at(6.4,ex.up))-ex.y+.8),'붓는 중')}}
- if(moving()||job=='free'){let b=null;for(const r of rocks)if(r.state=='ground'&&(job=='free'||mine(r)&&!inZone(r))){const p=polar(r.m.position.x,r.m.position.z);if(near(p,4.2,7.6)&&(moving()||abs(wrap(p.up-ex.up))<.8)&&(!b||p.d<b.d))b={d:p.d,r}}if(b)return{name:b.r.tree?'나무 뜨기':'바위 들기',go:()=>autoRock(b.r)}}
+ if(moving()||job=='free'){let b=null;for(const r of rocks)if(r.state=='ground'&&(job=='free'||mine(r)&&!inZone(r))){const p=polar(r.m.position.x,r.m.position.z);if(near(p,4.2,7.6)&&(moving()||abs(wrap(p.up-ex.up))<.8)&&(!b||p.d<b.d))b={d:p.d,r}}if(b)return{name:ITEM[kind(b.r)].get,go:()=>autoRock(b.r)}}
  return{name:'파기',go:autoDig}}
 const act=()=>{if(!playing||paused)return;const t=decide();if(t.go)t.go()};
 
@@ -392,7 +501,7 @@ addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;
 addEventListener('keyup',e=>{if(e.code=='Space'&&playing&&!paused)e.preventDefault();const k=ALIAS[e.code]||e.code;if(keys[k])down(k,false)});
 addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden){release();ac&&ac.suspend()}else ac&&ac.resume()});
 const ax=(p,n)=>(keys[p]?1:0)-(keys[n]?1:0),vel={a:0,s:0,b:0,up:0};
-const over=()=>where(tip,v1).y-max(height(v1.x,v1.z),FLOOR);
+const over=()=>where(tip,v1).y-max(floorAt(v1.x,v1.z),FLOOR);
 // 바가지가 땅속으로 너무 들어가면 큰 팔을 살짝 들어 준다
 function glide(){const lim=noDig?(deep?-.65:-.02):ex.fill>=1||ex.held?-.06:-.32;pose();for(let i=0;i<70;i++){const o=over();if((o>lim&&v1.y>FLOOR)||ex.a>=LIM.a[1])break;ex.a+=.012;pose()}}
 function stepMachine(dt){let drive=ax('KeyW','KeyS'),turn=ax('KeyA','KeyD');const sp=opt.slow?.55:1,sw=ax('KeyQ','KeyE'),lv=[ax('KeyR','KeyF'),ax('KeyG','KeyT'),ax('KeyY','KeyH')];
@@ -418,10 +527,10 @@ function stepMachine(dt){let drive=ax('KeyW','KeyS'),turn=ax('KeyA','KeyD');cons
  soilWork(dt);load.visible=ex.fill>.03;if(load.visible){load.scale.set(1,lerp(.35,1,ex.fill),lerp(.7,1,ex.fill));load.position.y=lerp(.5,0,ex.fill)}
  return armMove>.05||abs(ex.v)>.1||abs(ex.turn)>.05}
 function soilWork(dt){const o=over(),r=R(),x=v1.x,y=v1.y,z=v1.z;
- if(o<.04&&(!noDig||deep)&&!ex.held&&armMove>.05)digging=max(digging,min(1,.45+armMove));
- if(o<-.02&&!noDig&&!ex.held&&ex.fill<1&&hypot(x,z)<99){let vol=0;each(x,z,.95,(k,d)=>{const t=max(FLOOR,y+d*d*.35),m=min(max(0,H[k]-t),dt*5);H[k]-=m;vol+=m;if(m>0)W[k]=min(1,W[k]+.5)});
+ const wet=inPool(x,z);if(o<.04&&!wet&&(!noDig||deep)&&!ex.held&&armMove>.05)digging=max(digging,min(1,.45+armMove));
+ if(o<-.02&&!wet&&!noDig&&!ex.held&&ex.fill<1&&hypot(x,z)<99){let vol=0;each(x,z,.95,(k,d)=>{const t=max(FLOOR,y+d*d*.35),m=min(max(0,H[k]-t),dt*5);H[k]-=m;vol+=m;if(m>0)W[k]=min(1,W[k]+.5)});
   if(vol>0){ex.fill=min(1,ex.fill+vol*C*C/1.15);if(Math.random()<.4)spill(x,y+.5,z,1,.5);touchSoil(x,z,3)}}
- if(ex.fill>0&&r<76*D2R&&o>.25){const m=min(ex.fill,dt*1.5);ex.fill-=m;if(ex.fill<.02)ex.fill=0;where(pocket,v2);spill(v2.x,v2.y,v2.z,3,.45);pouring=1;if(inBed(v2)&&v2.y>1.6){tk.load=min(CAP+.5,tk.load+m)}else addSoil(v2.x,v2.z,m*1.8)}}
+ if(ex.fill>0&&r<76*D2R&&o>.25){const m=min(ex.fill,dt*1.5);ex.fill-=m;if(ex.fill<.02)ex.fill=0;where(pocket,v2);spill(v2.x,v2.y,v2.z,3,.45);pouring=1;if(inBed(v2)&&v2.y>1.6){tk.load=min(CAP+.5,tk.load+m)}else if(inPool(v2.x,v2.z)){if(Math.random()<.3)splash(v2.x,v2.z,2)}else addSoil(v2.x,v2.z,m*1.8)}}
 
 /* ---------- 카메라 ---------- */
 const CAMS=[['뒤에서',.35,.42,14.5],['운전석',0,.2,0],['옆에서',PI/2,.22,16],['위에서',0,1.3,21]];
@@ -460,21 +569,22 @@ const fit=()=>{gl.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth
 
 /* ---------- 안내 ---------- */
 let lastHud='',hudT=0;
-function goal(t){if(finished||job=='free'||auto.length&&!trip)return null;const s=JOBS[job].spot;
- if(moving()){const T=job=='tree',q=area();if(ex.held)return t.far?{x:q.x,z:q.z,to:T?'꽃밭으로':'동그라미로'}:null;if(ex.fill>.25||t.name==(T?'나무 뜨기':'바위 들기'))return null;let b=null;for(const r of rocks)if(r.state=='ground'&&mine(r)&&!inZone(r)){const d=polar(r.m.position.x,r.m.position.z).d;if(r.big)continue;if(!b||d<b.d)b={d,r,x:r.m.position.x,z:r.m.position.z}}
-  return b&&{...b,to:T?'나무로':'바위로'}}
+function goal(t){if(ex.held&&ex.held.duck&&(!auto.length||trip))return shore().D>11.4?{x:POOL.x,z:POOL.z,r:{top:4.6},to:'수영장으로'}:null;
+ if(finished||job=='free'||auto.length&&!trip)return null;const s=JOBS[job].spot;
+ if(moving()){const I=ITEM[job],q=I.at;if(ex.held)return t.far?{x:q.x,z:q.z,to:I.home}:null;if(ex.fill>.25||t.name==I.get)return null;let b=null;for(const r of rocks)if(r.state=='ground'&&mine(r)&&!inZone(r)){const d=polar(r.m.position.x,r.m.position.z).d;if(r.big)continue;if(!b||d<b.d)b={d,r,x:r.m.position.x,z:r.m.position.z}}
+  return b&&{...b,to:I.to}}
  if(ex.held&&job!='pit')return null;
- const need=trip&&trip.spot||(job=='truck'?!near(polar(ROAD,TZ-1.1)):!lowPit());const f=need?null:findSoil();
- if(need||(ex.fill<=.25&&!ex.held&&(!f||f.h<-.3))){if(!need){const p=job=='truck'?PILE_A:PILE_B;return{x:p.x,z:p.z,pile:true,to:'흙더미로'}}return{x:s[0],z:s[1],spot:true,to:job=='truck'?'트럭으로':'구덩이로'}}return null}
+ const away=trip&&trip.spot||(job=='truck'?!near(polar(ROAD,TZ-1.1)):!lowPit());const f=away?null:findSoil();
+ if(away||(ex.fill<=.25&&!ex.held&&(!f||f.h<-.3))){if(!away){const p=job=='truck'?PILE_A:PILE_B;return{x:p.x,z:p.z,pile:true,to:'흙더미로'}}return{x:s[0],z:s[1],spot:true,to:job=='truck'?'트럭으로':'구덩이로'}}return null}
 function hud(){const t=decide(),g=trip||t.g||null;let say='';
  if(tk.blocked)say='트럭 앞이 막혔어요. 포크레인을 옆으로 옮겨 주세요.';
  else if(finished||auto.length||trip)say='';else if(g)say=`노란 버튼을 누르면 ${g.to} 가요.`;else if(t.wait)say='트럭이 돌아오고 있어요. 잠깐 기다려요.';
- else if(job=='free')say='';else say=`노란 버튼을 누르면 ${{'파기':'흙을 파요','트럭에 붓기':'트럭에 흙을 부어요','구덩이에 붓기':'구덩이에 흙을 부어요','구덩이에 넣기':'구덩이에 바위를 넣어요','구덩이에 심기':'구덩이에 나무를 심어요','나무 뜨기':'나무를 뿌리째 퍼올려요','나무 심기':'나무를 심어요','바위 들기':'바위를 들어요','바위 놓기':'동그라미 안에 바위를 놓아요','붓기':'흙을 부어요'}[t.name]}.`+(job=='pit'&&t.name=='파기'?' 바위나 나무를 눌러도 돼요.':'');
+ else if(job=='free')say='';else say=`노란 버튼을 누르면 ${{'파기':'흙을 파요','트럭에 붓기':'트럭에 흙을 부어요','구덩이에 붓기':'구덩이에 흙을 부어요','구덩이에 넣기':'구덩이에 바위를 넣어요','구덩이에 심기':'구덩이에 나무를 심어요','나무 뜨기':'나무를 뿌리째 퍼올려요','나무 심기':'나무를 심어요','바위 들기':'바위를 들어요','오리 뜨기':'오리를 떠요','수영장에 넣기':'오리를 수영장에 넣어요','오리 내려놓기':'오리를 내려놓아요','바위 놓기':'동그라미 안에 바위를 놓아요','붓기':'흙을 부어요'}[t.name]}.`+(job=='pit'&&t.name=='파기'?' 바위나 나무를 눌러도 돼요.':'')+(job=='duck'&&t.name=='수영장에 넣기'&&swimming()==2?' 세 마리가 모이면 노래가 나와요.':'');
  const n=progress();{const u=job=='pit'?5:1;if(floor(n*u+.01)>floor(count*u+.01)&&!finished)sfx('count')}count=n;
- if(moving()&&n>=5||job=='pit'&&n>=1&&!auto.length)finish();
+ if(moving()&&n>=need()||job=='pit'&&n>=1&&!auto.length)finish();
  const key=[t.name,!!t.go,say,n,job].join();if(key!=lastHud){lastHud=key;$('actname').textContent=t.name;$('act').setAttribute('aria-disabled',!t.go);$('hint').textContent=say;$('hint').hidden=!say||!playing;$('hint').classList.toggle('up',!$('done').hidden);
   document.querySelectorAll('#dots i').forEach((e,i)=>e.classList.toggle('ok',i<n));$('bar').firstChild.style.width=n*100+'%'}
- pin.visible=guide.visible=!!g&&playing;spotRing.visible=!!(g&&g.spot)&&playing;zoneRing.visible=moving()&&playing;zoneRing.position.set(area().x,.06,area().z);
+ pin.visible=guide.visible=!!g&&playing;spotRing.visible=!!(g&&g.spot)&&playing;zoneRing.visible=moving()&&job!='duck'&&playing;if(moving())zoneRing.position.set(area().x,.06,area().z);
  if(g){spotRing.position.set(g.x,.07,g.z);pin.position.set(g.x,height(g.x,g.z)+(g.spot?2.6:g.pile?3:max(2.4,((g.rock||g.r||{}).top||0)+1.2)),g.z);const d=atan2(g.x-ex.x,g.z-ex.z);guide.position.set(ex.x+sin(d)*3.6,ex.y+.35,ex.z+cos(d)*3.6);guide.rotation.y=d;guide.visible=hypot(g.x-ex.x,g.z-ex.z)>5}}
 function ui(){$('start').hidden=playing;for(const i of['job','top','drive','right'])$(i).hidden=!playing;$('shade').hidden=$('menu').hidden=!paused;$('levers').hidden=!opt.levers;$('lev').setAttribute('aria-pressed',opt.levers);
  const L=opt.levers?'팔 레버 숨기기':'팔 레버 보이기';$('lev').title=L;$('lev').ariaLabel=L;const m=opt.mute?'소리 켜기':'소리 끄기';$('mute').title=m;$('mute').ariaLabel=m;$('mute').firstElementChild.innerHTML=icon(opt.mute?'volume_off':'volume_up');
@@ -492,9 +602,9 @@ click('home',()=>{place();pause(false)});click('jobsBtn',()=>{release();playing=
 click('again',()=>start(job,false));click('go',()=>start(JOBS[job].next,false));
 
 /* ---------- 시작 ---------- */
-makePile(PILE_A);makePile(PILE_B);makePit();pitFull=pitHole();setItems(false,true);setItems(true,true);refresh(0,N-1,0,N-1);
+makePile(PILE_A);makePile(PILE_B);makePit();pitFull=pitHole();for(const k in ITEM)setItems(k,true);refresh(0,N-1,0,N-1);
 function tick(dt){let busy=false;if(!paused){if(playing)busy=stepMachine(dt);else{ex.y=0;root.position.set(ex.x,0,ex.z);root.rotation.y=ex.yaw;chassis.rotation.set(0,0,0);pose()}
-  stepTruck(dt);stepRocks(dt);stepFence(dt);relax(dt);stepDust(dt)}
+  stepTruck(dt);stepRocks(dt);stepPool(dt);stepFence(dt);relax(dt);stepDust(dt)}
  scene.updateMatrixWorld();drawRams();drawPads();if((hudT+=dt)>.12&&playing&&!paused){hudT=0;hud()}
  {const r=wish||(trip&&trip.rock);pickRing.visible=!!r&&playing;if(r)pickRing.position.set(r.m.position.x,r.m.position.y+(r.tree?.1:-.3),r.m.position.z)}
  if(!playing)pin.visible=guide.visible=spotRing.visible=zoneRing.visible=false;
@@ -505,5 +615,5 @@ function tick(dt){let busy=false;if(!paused){if(playing)busy=stepMachine(dt);els
 let last=0;function loop(t){requestAnimationFrame(loop);const dt=min(.05,(t-last)/1000||.016);last=t;tick(dt);gl.render(scene,camera)}
 fit();place();ui();requestAnimationFrame(loop);
 // 점검용: 화면 없이 시간을 빨리 돌린다
-window.__game={pick(r){cancel();trip=null;wish=r},gl,fence,truck,ex,tk,rocks,keys:down,act,decide,progress,start,run(s){for(let i=0;i<s*60;i++)tick(1/60);gl.render(scene,camera)},get job(){return job},get finished(){return finished},auto:()=>auto.length||(trip||wish?1:0),cam,camera,get wish(){return wish},inPit,get sound(){return{ac,out}},height};
+window.__game={pick(r){cancel();trip=null;wish=r},gl,fence,truck,ex,tk,rocks,keys:down,act,decide,progress,start,run(s){for(let i=0;i<s*60;i++)tick(1/60);gl.render(scene,camera)},get job(){return job},get finished(){return finished},auto:()=>auto.length||(trip||wish?1:0),cam,camera,get wish(){return wish},inPit,ducks,POOL,dance,swimming,floorAt,get sound(){return{ac,out}},height};
 }
