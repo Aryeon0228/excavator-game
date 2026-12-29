@@ -229,7 +229,7 @@ function setup(){finished=false;$('done').hidden=true;tk.t=0;
  if(job=='rock'){if(ex.held){ex.held.state='ground';ex.held=null}setRocks()}
  count=progress();$('jobname').textContent=JOBS[job].name;$('next').textContent=JOBS[job].next?'다음: '+JOBS[JOBS[job].next].name:'';$('next').hidden=!JOBS[job].next;
  $('dots').hidden=!(job=='truck'||job=='rock');$('bar').hidden=job!='pit';$('dots').innerHTML=Array(5).fill(`<i>${icon('check')}</i>`).join('');lastHud=''}
-const progress=()=>job=='truck'?(finished||tk.state=='go'?CAP:floor(tk.load+.06)):job=='rock'?rocks.filter(inZone).length:job=='pit'?clamp((1-pitHole()/pitFull)/.76,0,1):0;
+const progress=()=>job=='truck'?(finished?CAP:tk.state=='wait'?min(CAP,floor(tk.load+.06)):0):job=='rock'?rocks.filter(inZone).length:job=='pit'?clamp((1-pitHole()/pitFull)/.76,0,1):0;
 function place(){const s=JOBS[job].spot;cancel();ex.x=s[0];ex.z=s[1];ex.yaw=s[2];ex.up=0;ex.v=ex.turn=0;ex.y=height(ex.x,ex.z);Object.assign(ex,CARRY());cam.snap=true}
 function finish(){if(finished)return;finished=true;sfx('done');$('donename').textContent=JOBS[job].end;$('go').textContent='다음: '+JOBS[JOBS[job].next].name;$('done').hidden=false}
 function start(j,move=true){job=j;playing=true;paused=false;setup();if(move)place();ui()}
@@ -346,7 +346,7 @@ function hud(){const t=decide();let g=goal(t),say='';
  else if(job=='free')say='';else say=`노란 버튼을 누르면 ${{'파기':'흙을 파요','트럭에 붓기':'트럭에 흙을 부어요','구덩이에 붓기':'구덩이에 흙을 부어요','바위 들기':'바위를 들어요','바위 놓기':'동그라미 안에 바위를 놓아요','붓기':'흙을 부어요'}[t.name]}.`;
  const n=progress();if(n>count&&job!='pit'&&!finished)sfx('count');count=n;
  if(job=='rock'&&n>=5||job=='pit'&&n>=1&&!auto.length)finish();
- const key=[t.name,!!t.go,say,n,job].join();if(key!=lastHud){lastHud=key;$('actname').textContent=t.name;$('act').disabled=!t.go;$('hint').textContent=say;$('hint').hidden=!say||!playing;
+ const key=[t.name,!!t.go,say,n,job].join();if(key!=lastHud){lastHud=key;$('actname').textContent=t.name;$('act').disabled=!t.go;$('hint').textContent=say;$('hint').hidden=!say||!playing;$('hint').classList.toggle('up',!$('done').hidden);
   document.querySelectorAll('#dots i').forEach((e,i)=>e.classList.toggle('ok',i<n));$('bar').firstChild.style.width=n*100+'%'}
  pin.visible=guide.visible=!!g&&playing;spotRing.visible=!!(g&&g.spot)&&playing;zoneRing.visible=job=='rock'&&playing;
  if(g){spotRing.position.set(g.x,.07,g.z);pin.position.set(g.x,height(g.x,g.z)+(g.spot?2.6:g.pile?3:2.4),g.z);const d=atan2(g.x-ex.x,g.z-ex.z);guide.position.set(ex.x+sin(d)*3.6,ex.y+.35,ex.z+cos(d)*3.6);guide.rotation.y=d;guide.visible=hypot(g.x-ex.x,g.z-ex.z)>5}}
@@ -360,7 +360,7 @@ $('jobs').innerHTML=Object.entries(JOBS).map(([k,j],i)=>`<button data-j="${k}" c
 $('jobs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){audio();start(b.dataset.j);b.blur()}});
 $('cols').innerHTML=COLORS.map(([c,n])=>`<button role="radio" style="background:${c}" aria-label="${n}" title="${n}">${icon('check')}</button>`).join('');
 [...$('cols').children].forEach((b,i)=>b.addEventListener('click',()=>{opt.color=i;save();ui()}));
-click('act',act);click('cam',nextCam);click('lev',()=>{opt.levers=!opt.levers;save();ui()});click('mute',()=>{opt.mute=!opt.mute;save();ui()});click('set',()=>pause(true));click('resume',()=>pause(false));
+click('act',act);click('cam',nextCam);click('lev',()=>{release();opt.levers=!opt.levers;save();ui()});click('mute',()=>{opt.mute=!opt.mute;save();ui()});click('set',()=>pause(true));click('resume',()=>pause(false));
 click('slow',()=>{opt.slow=true;save();ui()});click('norm',()=>{opt.slow=false;save();ui()});for(const i of['eng','fx'])$(i).addEventListener('input',e=>{opt[i]=+e.target.value;save()});
 click('home',()=>{place();pause(false)});click('quit',()=>{playing=paused=false;$('done').hidden=true;job='free';place();ui()});
 click('again',()=>start(job,false));click('go',()=>start(JOBS[job].next,false));
