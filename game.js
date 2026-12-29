@@ -221,47 +221,80 @@ function sqrtc(h){return Math.sqrt(max(0,1-h*h))}
 {const f=['#f2c230','#e8628a','#f4f1e8'].map(c=>mat(c,.7));for(let i=0;i<30;i++){const a=i/30*PI*2,q=GARDEN.r+.35+(i%3)*.28,x=GARDEN.x+cos(a)*q,z=GARDEN.z+sin(a)*q;cyl(.02,.3,M.leaf,scene,x,.15,z,'y',5);mesh(new THREE.SphereGeometry(.1,8,6),f[i%3],scene,x,.33,z)}}
 /* ---------- 오리 수영장 ---------- */
 // 줄무늬 받침 위 파란 접시에 물이 차 있고, 가운데 꼭대기 오리가 돌면서 물을 뿜는다
-const pool=grp(scene,POOL.x,0,POOL.z),ducks=[],PM={rim:mat('#4fb0d8',.35),red:mat('#d92b2f',.4),white:mat('#f7f7f4',.4),dome:mat('#f7f7f4',.35),orange:mat('#f58a1f',.4),green:mat('#a9cc33',.42),sky:mat('#6cc3e6',.35),ringR:mat('#dd3034',.4),beak:mat('#f7941d',.4),eye:mat('#ffffff',.25),pupil:mat('#101114',.12)};
+const pool=grp(scene,POOL.x,0,POOL.z),ducks=[];
+// 매끈한 플라스틱: 하늘빛이 은은하게 비친다
+const shine=(()=>{const c=document.createElement('canvas');c.width=64;c.height=32;const x=c.getContext('2d'),q=x.createLinearGradient(0,0,0,32);for(const[p,k]of[[0,'#cfe6f5'],[.3,'#ffffff'],[.48,'#e8eef0'],[.55,'#b79f78'],[1,'#8d754f']])q.addColorStop(p,k);x.fillStyle=q;x.fillRect(0,0,64,32);const t=new THREE.CanvasTexture(c);t.mapping=THREE.EquirectangularReflectionMapping;t.colorSpace=THREE.SRGBColorSpace;const g=new THREE.PMREMGenerator(gl),e=g.fromEquirectangular(t).texture;g.dispose();t.dispose();return e})();
+const plastic=(c,r=.3,k=.38)=>mat(c,r,0,{envMap:shine,envMapIntensity:k});
+const PM={rim:mat('#4fb0d8',.35),red:mat('#d92b2f',.4),white:mat('#f7f7f4',.4),dome:plastic('#f4f4f1',.35,.2),orange:plastic('#f58a1f'),green:plastic('#a6cc2c'),foot:mat('#a9cc33',.42),sky:plastic('#5fb8e0'),ringR:plastic('#dd3034'),beak:plastic('#f7931a'),eye:plastic('#ffffff',.25,.25),pupil:plastic('#0c0d10',.1,.7),glint:new THREE.MeshBasicMaterial({color:'#fff'}),hole:mat('#1d1a18',.9),blue:plastic('#2f8fd0')};
 for(const k of['dome','orange','green','sky','ringR'])seeThrough(PM[k]);
 const lathe=(pts,m,p,n=72)=>mesh(new THREE.LatheGeometry(pts.map(q=>new THREE.Vector2(...q)),n),m,p);
-// 배 모양 몸통. 앞은 둥글고 뒤는 번호를 붙일 수 있게 납작하다
-const HULL=(x,s)=>{const u=min(1,abs(x)/(.56*s));return .57*s*Math.pow(1-Math.pow(u,3.6),1/3.6)};
-const hullG=(()=>{const n=40,rows=[[-.42,0],[-.42,.52],[-.4,.66],[-.34,.77],[-.2,.88],[0,.985],[.03,1.03],[.075,1.05],[.115,1.03],[.13,.97],[.14,.6]],p=[],ix=[];
- rows.forEach(([y,s])=>{for(let i=0;i<n;i++){const a=i/n*PI*2,e=cos(a)>0?2:2/3.6,sx=sin(a),cz=cos(a);p.push(.56*s*sign(sx)*Math.pow(abs(sx),e==2?1:e),y,(cz>0?.62:.57)*s*sign(cz)*Math.pow(abs(cz),e==2?1:e))}});
- for(let j=0;j<rows.length-1;j++)for(let i=0;i<n;i++){const a=j*n+i,b=j*n+(i+1)%n;ix.push(a,b,a+n,b,b+n,a+n)}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();return g})();
+// 점토를 빚듯 여러 모양을 부드럽게 이어 붙여 이음매 없는 한 덩어리로 만든다. 값이 0인 곳이 겉면이다
+const ell=(x,y,z,a,b,c)=>{const p=hypot(x/a,y/b,z/c),q=hypot(x/a/a,y/b/b,z/c/c);return q<1e-6?-min(a,b,c):p*(p-1)/q};
+const join=(a,b,k)=>{const h=max(k-abs(a-b),0)/k;return min(a,b)-h*h*k/4},cut=(a,b,k)=>-join(-a,-b,k);
+const slope=(f,x,y,z,e=.008)=>{const n=[f(x+e,y,z)-f(x-e,y,z),f(x,y+e,z)-f(x,y-e,z),f(x,y,z+e)-f(x,y,z-e)],l=hypot(...n)||1;return[n[0]/l,n[1]/l,n[2]/l,l/2/e]};
+function skin(f,lo,hi,h){const n=[0,1,2].map(i=>Math.ceil((hi[i]-lo[i])/h)+1),[X,Y,Z]=n,v=new Float32Array(X*Y*Z),id=new Int32Array(X*Y*Z).fill(-1),P=[],Q=[],ix=[],at=(i,j,k)=>i+X*(j+Y*k);
+ for(let k=0;k<Z;k++)for(let j=0;j<Y;j++)for(let i=0;i<X;i++)v[at(i,j,k)]=f(lo[0]+i*h,lo[1]+j*h,lo[2]+k*h);
+ const E=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
+ for(let k=0;k<Z-1;k++)for(let j=0;j<Y-1;j++)for(let i=0;i<X-1;i++){const c=[];for(let m=0;m<8;m++)c.push(v[at(i+(m&1),j+(m>>1&1),k+(m>>2))]);let x=0,y=0,z=0,w=0;
+  for(const[a,b]of E)if(c[a]<0!=c[b]<0){const t=c[a]/(c[a]-c[b]);x+=lerp(a&1,b&1,t);y+=lerp(a>>1&1,b>>1&1,t);z+=lerp(a>>2,b>>2,t);w++}
+  if(!w)continue;x=lo[0]+(i+x/w)*h;y=lo[1]+(j+y/w)*h;z=lo[2]+(k+z/w)*h;id[at(i,j,k)]=P.length/3;P.push(x,y,z)}
+ for(let k=1;k<Z-1;k++)for(let j=1;j<Y-1;j++)for(let i=1;i<X-1;i++)for(let d=0;d<3;d++){const a=v[at(i,j,k)]<0,b=v[at(i+(d==0),j+(d==1),k+(d==2))]<0;if(a==b)continue;
+  const q=d==0?[at(i,j-1,k-1),at(i,j,k-1),at(i,j,k),at(i,j-1,k)]:d==1?[at(i-1,j,k-1),at(i-1,j,k),at(i,j,k),at(i,j,k-1)]:[at(i-1,j-1,k),at(i,j-1,k),at(i,j,k),at(i-1,j,k)],t=q.map(o=>id[o]);if(!a)t.reverse();ix.push(t[0],t[1],t[2],t[0],t[2],t[3])}
+ // 점을 이웃 쪽으로 고르게 편 다음 다시 겉면에 붙인다. 얇은 테두리가 톱니처럼 보이지 않는다
+ const N=P.length/3;for(let r=0;r<4;r++){const A=new Float32Array(N*3),W=new Float32Array(N);for(let i=0;i<ix.length;i+=3)for(let e=0;e<3;e++){const a=ix[i+e],b=ix[i+(e+1)%3];for(let c=0;c<3;c++)A[a*3+c]+=P[b*3+c];W[a]++}
+  for(let i=0;i<N;i++){let[x,y,z]=[0,1,2].map(c=>W[i]?lerp(P[i*3+c],A[i*3+c]/W[i],.6):P[i*3+c]);for(let q=0;q<2;q++){const g=slope(f,x,y,z),d=clamp(f(x,y,z)/max(g[3],.3),-h*.4,h*.4);x-=g[0]*d;y-=g[1]*d;z-=g[2]*d}P[i*3]=x;P[i*3+1]=y;P[i*3+2]=z}}
+ for(let i=0;i<N;i++){const g=slope(f,P[i*3],P[i*3+1],P[i*3+2],.02);Q.push(g[0],g[1],g[2])}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(Q,3));g.setIndex(ix);return g}
+// 머리와 가슴은 한 덩어리, 뒤쪽만 턱이 지고 꼬리로 갈수록 솟는다
+const headF=(x,y,z)=>{const d=ell(x,y-.01,z-.07,.545,.62,.555);return d};
+const ledge=z=>{const t=clamp((.12-z)/.78,0,1);return .035+.215*t*t};
+const bodyF=(x,y,z)=>{const L=ledge(z),r=z>0?.5:.38,u=abs(x),qx=u-.525+r,qz=abs(z+.015)-.635+r;
+ let hull=hypot(max(qx,0),max(qz,0))+min(max(qx,qz),0)-r;const down=max(0,L-y),back=clamp((.2-z)/.4,0,1);
+ hull+=.13*down+.12*down*down-.03*back*Math.exp(-((down/.09)**2));hull=cut(hull,-.42-y,.2);hull=cut(hull,y-L,.09);
+ let d=join(cut(headF(x,y,z),-.05-y,.1),hull,.055);
+ return d};
+const beakF=(x,y,z)=>{const leaf=(y0,z0,an,w,l,t,p)=>{const a=y-y0,b=z-z0,u=a*sin(an)+b*cos(an),v=a*cos(an)-b*sin(an),k=1-p*clamp(u/l,-.4,1);return ell(x/k,v-.35*u*u+x*x*.7,u,w,t,l)*.8};
+ let d=join(leaf(.395,.625,.98,.205,.205,.052,.42),leaf(.24,.655,.22,.165,.185,.05,.62),.07);d=join(d,ell(x,y-.29,z-.52,.19,.135,.10),.06);return cut(d,-ell(x,y-.315,z-.715,.105,.05,.12),.03)};
+const bodyG=skin(bodyF,[-.72,-.54,-.8],[.72,.72,.74],.036),headG=skin((x,y,z)=>cut(headF(x,y,z),-.3-y,.06),[-.66,-.4,-.6],[.66,.72,.74],.042),beakG=skin(beakF,[-.28,.06,.34],[.28,.66,.94],.022);
 const ballG=[[8,5],[18,12],[28,18]].map(q=>new THREE.SphereGeometry(1,...q));   // 작은 부품일수록 성기게
 const egg=(m,p,x,y,z,a,b,c,rx=0,ry=0,rz=0)=>{const q=max(a,b,c),o=mesh(ballG[q<.04?0:q<.4?1:2],m,p,x,y,z,q>.17);o.scale.set(a,b,c);o.rotation.set(rx,ry,rz);return o};
-// 머리: 둥근 돔, 큰 눈, 위로 들린 부리, 정수리의 물구멍
-function duckHead(p,m){egg(m,p,0,.1,.02,.49,.53,.52);
- for(const s of[-1,1]){const d=V(s*.74,.36,.58).normalize(),e=grp(p,d.x*.49,.1+d.y*.53,.02+d.z*.52),n=V(d.x/.49,d.y/.53,d.z/.52).normalize();e.quaternion.setFromUnitVectors(V(0,0,1),n);
-  egg(PM.eye,e,0,0,-.005,.158,.158,.035);egg(PM.pupil,e,0,0,.018,.113,.113,.026);egg(PM.eye,e,-.035,.045,.038,.026,.026,.012)}
- egg(PM.beak,p,0,.235,.51,.185,.1,.12,-.3);egg(PM.beak,p,0,.335,.62,.15,.052,.2,-.95);egg(PM.beak,p,0,.21,.64,.145,.045,.17,-.12);egg(PM.pupil,p,0,.262,.625,.035,.035,.03);
- for(let i=0;i<7;i++){const a=i*PI/3,q=i<6?.085:0;egg(M.dark,p,sin(a)*q,.1+.53*Math.sqrt(1-(q/.5)**2)-.004,.02+cos(a)*q,.012,.006,.012)}}
-function duck(color,num){const g=grp(scene),m=mat(color,.38);m.side=THREE.DoubleSide;mesh(hullG,m,g);duckHead(g,m);
- for(const s of[-1,1])egg(m,g,s*.57,.15,-.1,.2,.055,.27,-.22,s*.35,s*.42);egg(m,g,0,.23,-.53,.2,.05,.2,.55);
+// 눈: 도톰한 흰 단추 위에 볼록한 검은 눈동자
+const eyeG=new THREE.LatheGeometry([[.145,-.04],[.142,.012],[.128,.03],[.1,.036],[0,.036]].map(q=>new THREE.Vector2(...q)),30).rotateX(PI/2);
+// 겉면을 찾아 그 위에 붙인다
+const probe=(f,p,d)=>{const q=p.clone();for(let i=0;i<60;i++){const v=f(q.x,q.y,q.z);if(abs(v)<4e-4)break;q.addScaledVector(d,v*.7)}return q};
+// 오리마다 물구멍이 다르다. 튜브 오리는 하나, 1번은 별 모양, 2번은 휘어진 한 줄, 3번은 부리에만 있다. 값은 자리 x·z, 방향, 길이
+const holesOf={0:[[0,0,0,.0145]],1:Array.from({length:8},(_,i)=>[sin(i*PI/4)*.1,cos(i*PI/4)*.1,i*PI/4,.045]),2:[-2.5,-1.5,-.5,.5,1.5,2.5].map(i=>[i*.066,-.05+i*i*.012,0,.016]),3:[]};
+function face(p,m,num){for(const s of[-1,1]){const d=V(s*.64,.47,.64).normalize(),q=probe(headF,d.clone().multiplyScalar(1.2),d.clone().negate()),n=slope(headF,q.x,q.y,q.z),e=grp(p,q.x,q.y,q.z);e.scale.setScalar(.9);e.quaternion.setFromUnitVectors(V(0,0,1),V(n[0],n[1],n[2]));
+  mesh(eyeG,PM.eye,e,0,0,0,false);egg(PM.pupil,e,0,0,.026,.1,.1,.03);egg(PM.glint,e,-.03*s,.038,.052,.017,.017,.006)}
+ mesh(beakG,PM.beak,p);egg(PM.hole,p,0,.315,.655,.04,.034,.03);
+ for(const[x,z,a,l]of holesOf[num]){const q=probe(headF,V(x,1,z+.02),V(0,-1,0)),n=slope(headF,q.x,q.y,q.z),o=egg(PM.hole,p,q.x,q.y,q.z,.0145,.006,l);o.quaternion.setFromUnitVectors(V(0,1,0),V(n[0],n[1],n[2])).multiply(new THREE.Quaternion().setFromAxisAngle(V(0,1,0),a))}}
+const duckHead=(p,m)=>{mesh(headG,m,p);face(p,m,0)};
+function duck(color,num){const g=grp(scene),m=plastic(color);mesh(bodyG,m,g);face(g,m,num);
+ // 날개: 턱을 따라 붙어 앞쪽 끝이 바깥으로 들린다
+ for(const s of[-1,1]){const o=egg(m,g,s*.585,.165,-.08,.19,.062,.29);o.rotation.set(0,s*.34,s*.5,'ZYX')}
  // 뒤쪽 번호판은 몸통 곡면을 따라 휜다
  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#fff';x.beginPath();x.arc(128,128,124,0,7);x.fill();x.fillStyle=color;x.font='700 200px "Game Body",sans-serif';x.textAlign='center';x.textBaseline='middle';
  const draw=()=>{x.fillText(num,128,140);t.needsUpdate=true},t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;document.fonts?document.fonts.load('700 200px "Game Body"',String(num)).then(draw,draw):draw();
- const q=new THREE.PlaneGeometry(.35,.35,10,10),a=q.attributes.position;q.rotateY(PI);for(let i=0;i<a.count;i++){const y=a.getY(i)-.15,s=y<-.2?lerp(.77,.88,(y+.34)/.14):lerp(.88,.985,(y+.2)/.2);a.setY(i,y);a.setZ(i,-HULL(a.getX(i),s)-.008)}q.computeVertexNormals();
- mesh(q,new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:.45}),g,0,0,0,false);
- const w=new THREE.Mesh(new THREE.RingGeometry(.86,1,40).rotateX(-PI/2),new THREE.MeshBasicMaterial({color:'#fff',transparent:true,depthWrite:false}));w.visible=false;scene.add(w);
- return{m:g,duck:true,wake:w,yaw:0,w:0,sc:1,top:1,state:'ground',vy:0,k:1}}
+ const q=new THREE.PlaneGeometry(.4,.4,12,12),a=q.attributes.position,b=q.attributes.normal;q.rotateY(PI);for(let i=0;i<a.count;i++){const o=probe(bodyF,V(a.getX(i),a.getY(i)-.09,-1),V(0,0,1)),n=slope(bodyF,o.x,o.y,o.z);a.setXYZ(i,o.x+n[0]*.006,o.y+n[1]*.006,o.z+n[2]*.006);b.setXYZ(i,n[0],n[1],n[2])}
+ mesh(q,new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:.4}),g,0,0,0,false);
+ return{m:g,duck:true,num,wake:ripple(),yaw:0,w:0,sc:1,top:1,state:'ground',vy:0,k:1,seat:3.69,on:1.5,off:1,sit:.24}}
+const ripple=()=>{const w=new THREE.Mesh(new THREE.RingGeometry(.86,1,40).rotateX(-PI/2),new THREE.MeshBasicMaterial({color:'#fff',transparent:true,depthWrite:false}));w.visible=false;scene.add(w);return w};
 // 받침, 접시, 가운데 분수
 const LEAF=-1.2;let leaf,press=0,gush=0,leafN=0;
-const topper=(()=>{for(const[i,m]of[[0,PM.red],[1,PM.white],[2,PM.red]])lathe([[4.75-i*.16,i*.34-.06*!i],[4.59-i*.16,i*.34+.34]],m,pool);
+const tube=(()=>{for(const[i,m]of[[0,PM.red],[1,PM.white],[2,PM.red]])lathe([[4.75-i*.16,i*.34-.06*!i],[4.59-i*.16,i*.34+.34]],m,pool);
  lathe([[4.1,1],[4.7,1.06],[5.08,1.3],[5.2,1.5],[5.17,1.57],[5.08,1.6],[4.99,1.57],[4.86,1.35],[4.6,1.04],[4.3,.93],[0,.9]],PM.rim,pool,96);
- for(const s of[-1,1]){egg(PM.green,pool,-4.75,.06,s*1.5,.95,.14,.7,0,s*.3)}
+ for(const s of[-1,1]){egg(PM.foot,pool,-4.75,.06,s*1.5,.95,.14,.7,0,s*.3)}
  egg(PM.dome,pool,0,.9,0,1.7,1.35,1.7);
- const f=mesh(new THREE.LatheGeometry([[.42,2],[.4,2.35],[.46,2.75],[.7,3.02],[1.1,3.2],[1.2,3.24],[1.18,3.29],[.7,3.14],[0,3.05]].map(q=>new THREE.Vector2(...q)),80),PM.orange,pool),p=f.geometry.attributes.position;
- for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),d=hypot(x,z);if(d>.6){const k=1+.075*cos(atan2(x,z)*8)*(d-.6)/.6;p.setXYZ(i,x*k,p.getY(i)+.05*cos(atan2(x,z)*8)*(d-.6)/.6,z*k)}}f.geometry.computeVertexNormals();
- // 잎: 줄기에서 휘어 올라가며 넓어진다
- {const n=18,m=8,P=[],ix=[];for(let i=0;i<=n;i++){const t=i/n,w=t<.45?.17+t*.12:.224+.36*sin((t-.45)/.55*PI*.86)*(1-.35*t),cx=.95+t*t*1.7,cy=1.75+2.25*sin(t*1.75)*.98,a=atan2(2.25*1.75*cos(t*1.75),3.4*t);
-   for(const s of[1,-1])for(let j=0;j<=m;j++){const u=(j/m*2-1),h=(s*.085+.1*(1-u*u)*(t>.4?1:.3))*Math.sqrt(max(.02,1-(i==n?1:0)))*(abs(u)==1?0:1);P.push(cx-sin(a)*h,cy+cos(a)*h,u*w*(i==n?.1:1))}}
+ for(const[a,m]of[[-PI/2-.45,PM.ringR],[-PI/2+.2,PM.blue],[PI/2,PM.ringR],[PI/2+.65,PM.blue]]){const n=V(sin(a)*.72,.62,cos(a)*.72).normalize(),o=egg(m,pool,n.x*1.7*.99,.9+n.y*1.35*.99,n.z*1.7*.99,.27,.27,.1);o.quaternion.setFromUnitVectors(V(0,0,1),V(n.x/1.7,n.y/1.35,n.z/1.7).normalize())}
+ {const f=mesh(new THREE.LatheGeometry([[.62,1.95],[.6,2.2],[.63,2.5],[.76,2.76],[1.02,2.98],[1.34,3.14],[1.55,3.22],[1.6,3.27],[1.57,3.33],[1.48,3.33],[1.2,3.2],[.95,3.08],[.6,3.02],[0,3]].map(q=>new THREE.Vector2(...q)),96),PM.orange,pool),p=f.geometry.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),d=hypot(x,z);if(d>.75){const u=(d-.75)/.85,c=cos(atan2(x,z)*6),k=1+.085*c*u;p.setXYZ(i,x*k,p.getY(i)+(.15*c+.02)*u*u,z*k)}}f.geometry.computeVertexNormals();for(const a of[-PI/2,PI/2])egg(PM.hole,pool,sin(a)*.6,2.12,cos(a)*.6,.11,.1,.05,0,a)}
+ // 나뭇잎: 굵은 줄기가 휘어 올라가 넓은 잎이 된다. 가운데 잎맥이 살짝 들어간다
+ {const n=34,m=14,P=[],ix=[];for(let i=0;i<=n;i++){const t=i/n,b=clamp((t-.36)/.64,0,1),w=lerp(.17,.21,min(1,t/.36))*(1-b)**.5+.76*Math.pow(max(0,sin(PI*Math.pow(b,1.1))),.52)*(b>0?1:0),cx=.95+t*t*2.35,cy=1.75+2.3*sin(t*1.72)*.98,a=atan2(2.3*1.72*cos(t*1.72)*.98,4.7*t+.001),e=Math.sqrt(max(0,1-max(0,(t-.93)/.07)**2));
+   for(const s of[1,-1])for(let j=0;j<=m;j++){const u=j/m*2-1,q=Math.sqrt(max(0,1-u*u)),h=s*lerp(.17,.09,b)*q*max(e,.15)-b*.2*u*u*w-(s>0?b*.09*Math.exp(-((u*w/.05)**2))*e:0);P.push(cx-sin(a)*h,cy+cos(a)*h,u*w)}}
   const r=2*(m+1);for(let i=0;i<n;i++)for(let k=0;k<2;k++)for(let j=0;j<m;j++){const a=i*r+k*(m+1)+j;ix.push(...(k?[a,a+r,a+1,a+1,a+r,a+r+1]:[a,a+1,a+r,a+1,a+r+1,a+r]))}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(ix);g.computeVertexNormals();PM.green.side=THREE.DoubleSide;const o=grp(pool);o.rotation.y=LEAF;leaf=grp(o,.95,1.75,0);mesh(g,PM.green,leaf,-.95,-1.75,0)}
- const t=grp(pool,0,3.48,0);for(let i=0;i<8;i++){const o=mesh(new THREE.TorusGeometry(.72,.2,12,6,PI/4),i%2?PM.dome:PM.ringR,t);o.rotation.set(-PI/2,0,i*PI/4)}
- const h=grp(t,0,.05,0);h.scale.setScalar(1.3);duckHead(h,PM.sky);return t})();
+ const t=grp(scene,POOL.x,3.42,POOL.z);t.scale.setScalar(1.25);for(let i=0;i<8;i++){const o=mesh(new THREE.TorusGeometry(.72,.2,12,6,PI/4),i%2?PM.dome:PM.ringR,t);o.rotation.set(-PI/2,0,i*PI/4)}
+ const h=grp(t,0,.2,0);h.scale.setScalar(1.3);duckHead(h,PM.sky);return{m:t,duck:true,num:0,wake:ripple(),home:[25,3.5],yaw:0,w:0,sc:1,state:'top',vy:0,seat:3.42,on:1.25,off:.86,sit:.12}})();
 const uT={value:0};
 {const m=new THREE.MeshStandardMaterial({color:'#58c4ea',roughness:.1,transparent:true,opacity:.8});m.onBeforeCompile=q=>{q.uniforms.uT=uT;q.vertexShader='varying vec2 vP;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position.xz;');
   q.fragmentShader='varying vec2 vP;uniform float uT;\n'+q.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -270,12 +303,14 @@ const uT={value:0};
  float ca=pow(1.-abs(n1+n2)*.5,7.);diffuseColor.rgb+=ca*.3;diffuseColor.a+=ca*.15;float ed=smoothstep(4.45,4.75,rr)+smoothstep(1.85,1.6,rr);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95),ed*.5);`)
   .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(normal+vec3(n1,0.,n2)*.09);')};
  const o=mesh(new THREE.CircleGeometry(4.8,72).rotateX(-PI/2),m,pool,0,WATER,0,false)}
-[['#2f8fd0',1],['#d3262b',2],['#a4c92f',3]].forEach(([c,n],i)=>{const d=duck(c,n);d.home=DUCKPOS[i];d.yaw0=[-1.2,-2,-.9][i];ducks.push(d);rocks.push(d)});
+[['#2a87c8',1],['#d3222a',2],['#a2ca2a',3]].forEach(([c,n],i)=>{const d=duck(c,n);d.home=DUCKPOS[i];d.yaw0=[-1.2,-2,-.9][i];ducks.push(d);rocks.push(d)});
+const flock=[...ducks,tube];let top=tube,age=9;   // top: 꽃 위에 앉은 오리, age: 앉은 뒤 지난 시간
 // 물방울: 앞쪽 JN 개는 꼭대기 오리가 뿜는 물줄기, 나머지는 첨벙
 const JN=480,WN=JN+240,drops=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.055,0),new THREE.MeshStandardMaterial({color:'#dff6ff',emissive:'#7cc4e0',emissiveIntensity:.35,roughness:.15,transparent:true,opacity:.8}),WN),sp=Array.from({length:WN-JN},()=>({on:false,p:V(0,0,0),v:V(0,0,0),s:1}));drops.frustumCulled=false;scene.add(drops);let sq=0;
 function splash(x,z,n=40,y=WATER){while(n-->0){const d=sp[sq++%sp.length],a=Math.random()*PI*2,k=.6+Math.random()*1.5;d.on=true;d.p.set(x+sin(a)*.4,y+.05,z+cos(a)*.4);d.v.set(sin(a)*k,2+Math.random()*2.6,cos(a)*k);d.s=.6+Math.random()}}
-let party=0,flow=.35,spin=0;
-const swimming=()=>ducks.filter(d=>d.state=='swim').length;
+let party=0,flow=.35,spin=0,force=.4;
+const afloat=r=>r.state=='swim'||r.state=='top'||r.state=='hop';
+const swimming=()=>ducks.filter(d=>afloat(d)).length;
 const dance=()=>{const t=tune();if(t)party=t};
 // 나뭇잎을 누르면 아홉 가지 울음소리가 차례로 나고, 그동안 물이 위로 솟는다
 const squeeze=()=>{press=1;gush=leafCall(leafN++%9)};
@@ -286,30 +321,50 @@ function stepSwim(r,dt){const p=r.m.position,dx=p.x-POOL.x,dz=p.z-POOL.z;let a=a
  if(c===r){const e=wrap(q.a-a);lane=q.d;w=clamp(e*2,-.55,.55);r.ready=abs(e)<.05&&abs(d-lane)<.15}
  else{r.ready=false;w=.2+.05*swimming()+(party>0?.12:0);
   // 앞 오리와 간격을 지키고, 뜨거나 놓을 자리는 비켜 준다
-  for(const o of ducks)if(o!==r&&o!==c&&o.state=='swim'){const g=((atan2(o.m.position.x-POOL.x,o.m.position.z-POOL.z)-a)%(2*PI)+2*PI)%(2*PI);w*=clamp((g-.42)/.5,0,1)}
+  for(const o of flock)if(o!==r&&o!==c&&o.state=='swim'){const g=((atan2(o.m.position.x-POOL.x,o.m.position.z-POOL.z)-a)%(2*PI)+2*PI)%(2*PI);w*=clamp((g-.42)/.5,0,1)}
   if(c||ex.held&&ex.held.duck&&q.D<12)lane=q.d>3?2.3:3.8;
   else for(const o of rocks)if(!o.duck&&o.state=='ground'){const x=o.m.position.x-POOL.x,z=o.m.position.z-POOL.z,k=hypot(x,z);if(k<4.5&&abs(wrap(atan2(x,z)-a-.2))<.75)lane=k>3?2.25:4.05}}
  r.w=lerp(r.w,w,min(1,dt*2.5));const vr=clamp((lane-d)*1.4,-.9,.9);a+=r.w*dt;d=clamp(d+vr*dt,2.2,4.1);p.x=POOL.x+sin(a)*d;p.z=POOL.z+cos(a)*d;
  const vx=cos(a)*r.w*d+sin(a)*vr,vz=-sin(a)*r.w*d+cos(a)*vr,go=hypot(vx,vz),T=uT.value*2.1+r.home[0];if(r.ready)r.yaw+=wrap(q.a-r.yaw)*min(1,dt*2.5);else if(go>.12)r.yaw+=wrap(atan2(vx,vz)-r.yaw)*min(1,dt*3);
- r.vy+=((WATER+.24+sin(T)*.035-p.y)*34-r.vy*4.2)*dt;p.y+=r.vy*dt;r.m.rotation.set(sin(T*.9)*.05-clamp(r.vy,-1,1)*.12,r.yaw,sin(T*1.3)*.06,'YXZ');
+ r.vy+=((WATER+r.sit+sin(T)*.035-p.y)*34-r.vy*4.2)*dt;p.y+=r.vy*dt;r.m.rotation.set(sin(T*.9)*.05-clamp(r.vy,-1,1)*.12,r.yaw,sin(T*1.3)*.06,'YXZ');
  const u=(uT.value*.55+r.home[1]*.13)%1;r.wake.position.set(p.x,WATER+.015,p.z);r.wake.scale.setScalar(.6+u*.55);r.wake.material.opacity=(1-u)*.55}
+// 헤엄치는 오리를 누르면 꽃 위로 뛰어오르고, 앉아 있던 오리는 물로 내려간다
+function hop(r,x,y,z,up){r.state='hop';r.h={t:0,p:r.m.position.clone(),q:V(x,y,z),s:r.m.scale.x,up};r.w=r.vy=0}
+function climb(r){if(flock.some(o=>o.state=='hop')){sfx('quack');return}
+ const old=top;top=r;hop(r,POOL.x,r.seat,POOL.z,true);
+ if(old.state=='top'){const A=flock.filter(o=>o.state=='swim').map(o=>atan2(o.m.position.x-POOL.x,o.m.position.z-POOL.z)).sort((a,b)=>a-b);let a=r.h.p?atan2(r.h.p.x-POOL.x,r.h.p.z-POOL.z)+PI:0,g=0;A.forEach((v,i)=>{const w=((i+1<A.length?A[i+1]:A[0]+2*PI)-v);if(w>g){g=w;a=v+w/2+.2}});hop(old,POOL.x+sin(a)*3.15,WATER+old.sit,POOL.z+cos(a)*3.15,false)}
+ sfx('quack')}
+function stepTop(r,dt){if(r.state=='top'){r.m.position.y=r.seat+force*.05*sin(uT.value*3);r.yaw=spin;r.m.rotation.set(0,spin,0);return}
+ const h=r.h;h.t=min(1,h.t+dt/1.1);const t=h.t,p=r.m.position;p.lerpVectors(h.p,h.q,t*t*(3-2*t));p.y=lerp(h.p.y,h.q.y,t)+(h.up?2.6:1.5)*4*t*(1-t);r.m.scale.setScalar(lerp(h.s,h.up?r.on:r.off,t));
+ if(!h.up)r.yaw+=wrap(atan2(h.q.x-h.p.x,h.q.z-h.p.z)-r.yaw)*min(1,dt*5);r.m.rotation.set((h.up?-.35:.3)*sin(t*PI),r.yaw,0,'YXZ');
+ if(t<1)return;if(h.up){r.state='top';spin=r.yaw;age=0;sfx('thud',.35);sfx('quack')}else{r.state='swim';r.vy=-1.5;splash(p.x,p.z,45);sfx('splash')}}
+// 물구멍마다 [나오는 자리 x y z, 처음 속도 x y z]. 앉은 오리가 바라보는 쪽이 z다
+const JETS=[f=>[0,1,2,3].map(i=>{const x=sin(i*PI/2),z=cos(i*PI/2),v=1.35+f*1.35;return[x*1.12,.08,z*1.12,x*v,1.5+f*1.4,z*v]}),
+ f=>holesOf[1].map(([x,z])=>[x*1.5,.93,z*1.5,x*(8+f*6),3.4+f*2.3,z*(8+f*6)]),
+ f=>holesOf[2].map(([x,z])=>[x*1.5,.93,z*1.5,x*(5+f*4),3.6+f*2.4,.12]),
+ f=>[[0,.5,1.12,0,3+f*2,1.15+f*.6]]];
 let had=0;
-function stepPool(dt){uT.value+=dt;party=max(0,party-dt);const n=swimming();if(n==3&&had<3)dance();had=n;ducks.forEach(r=>r.wake.visible=r.state=='swim');
+function stepPool(dt){uT.value+=dt;age+=dt;party=max(0,party-dt);const n=swimming();if(n==3&&had<3)dance();had=n;
+ if(top!==tube&&!afloat(top)){top=tube;if(tube.state=='swim')hop(tube,POOL.x,tube.seat,POOL.z,true);else tube.h={t:0,p:tube.m.position.clone(),q:V(POOL.x,tube.seat,POOL.z),s:tube.m.scale.x,up:true}}
+ if(tube.state=='swim')stepSwim(tube,dt);else stepTop(tube,dt);flock.forEach(r=>r.wake.visible=r.state=='swim');
  press=max(0,press-dt*(gush>0?0:3));gush=max(0,gush-dt);leaf.rotation.z=lerp(leaf.rotation.z,-.2*press,min(1,dt*14));
- if(gush>0)for(let i=0;i<3;i++){const d=sp[sq++%sp.length],a=Math.random()*PI*2,k=Math.random()*.7;d.on=true;d.p.set(POOL.x+sin(a)*.1,topper.position.y+.9,POOL.z+cos(a)*.1);d.v.set(sin(a)*k,5+Math.random()*1.5,cos(a)*k);d.s=.7+Math.random()*.6}
- flow=lerp(flow,party>0?1:.4+n*.13,min(1,dt*1.2));const rate=.5+flow*1.5;spin+=rate*dt;topper.rotation.y=spin;topper.position.y=3.48+flow*.06*sin(uT.value*3);
+ const sat=top.state=='top',y0=top.seat;
+ // 꽃이 잠깐 비면 물이 보글거리고, 튜브 오리는 나뭇잎을 누를 때 머리 위로도 뿜는다
+ if(!sat||gush>0&&top===tube)for(let i=0;i<(sat?3:1);i++){const d=sp[sq++%sp.length],a=Math.random()*PI*2,k=Math.random()*.7;d.on=true;d.p.set(POOL.x+sin(a)*.1,sat?y0+1.3:3.1,POOL.z+cos(a)*.1);d.v.set(sin(a)*k,sat?5+Math.random()*1.5:1.6+Math.random(),cos(a)*k);d.s=.7+Math.random()*.6}
+ flow=lerp(flow,party>0?1:.4+n*.13,min(1,dt*1.2));force=lerp(force,gush>0?1.2:flow,min(1,dt*4));const rate=top===tube?.5+flow*1.5:.2+flow*.25;if(sat)spin+=rate*dt;
  const put=(i,s)=>{pm.scale.setScalar(s);pm.updateMatrix();drops.setMatrixAt(i,pm.matrix)};pm.rotation.set(0,0,0);
- // 물줄기: 뿜은 순간의 방향을 그대로 날아가므로 나선으로 퍼진다
- const out=1.35+flow*1.35,up=1.5+flow*1.4,end=(up+Math.sqrt(up*up+2*7*(3.5-WATER)))/7;
- for(let i=0;i<JN;i++){const arm=i%4,h=(i*.618034)%1,h2=(i*.7548777)%1,t=((uT.value*.95+(floor(i/4)+h*.8)/(JN/4)*end)%end),a=spin-rate*t+arm*PI/2,d=.85+out*t*(.95+h2*.1);pm.position.set(POOL.x+sin(a)*d+(h-.5)*.09*t,3.5+up*t-3.5*t*t+(h2-.5)*.1*t,POOL.z+cos(a)*d);put(i,d>4.7?0:.55+h*.6)}
+ // 물줄기: 뿜은 순간의 방향을 그대로 날아가므로 돌면 나선으로 퍼진다
+ const J=JETS[top.num](force),M=J.length,L=M==1?200:JN;
+ for(let i=0;i<JN;i++){if(!sat||i>=L){put(i,0);continue}const[x,y,z,vx,vy,vz]=J[i%M],h=(i*.618034)%1,h2=(i*.7548777)%1,end=(vy+Math.sqrt(vy*vy+14*(y0+y-WATER)))/7,t=((uT.value*.95+(floor(i/M)+h*.8)/(L/M)*end)%end),a=spin-rate*t,k=.97+h2*.06,X=x+vx*t*k,Z=z+vz*t*k,c=cos(a),q=sin(a);
+  pm.position.set(POOL.x+X*c+Z*q+(h-.5)*.09*t,y0+y+vy*t-3.5*t*t+(h2-.5)*.1*t,POOL.z-X*q+Z*c);put(i,t>age||hypot(X,Z)>4.7?0:(M==1?.85:.55)+h*.6)}
  sp.forEach((d,i)=>{if(d.on){d.v.y-=9.8*dt;d.p.addScaledVector(d.v,dt);if(d.p.y<max(floorAt(d.p.x,d.p.z),inPool(d.p.x,d.p.z)?WATER:0))d.on=false}pm.position.copy(d.p);put(JN+i,d.on?d.s*1.25:0)});pm.scale.setScalar(1);drops.instanceMatrix.needsUpdate=true}
 
 const kind=r=>r.duck?'duck':r.tree?'tree':'rock',baseY=r=>r.duck?.42:r.tree?0:.4,mine=r=>kind(r)==job,moving=()=>job in ITEM,area=()=>ITEM[job].at,need=()=>job=='duck'?3:5;
 // 옮기는 것마다 쓰는 말과 놓을 자리
 const ITEM={rock:{at:ZONE,get:'바위 들기',put:'바위 놓기',geting:'바위 드는 중',puting:'바위 놓는 중',to:'바위로',home:'동그라미로'},tree:{at:GARDEN,get:'나무 뜨기',put:'나무 심기',geting:'나무 뜨는 중',puting:'나무 심는 중',to:'나무로',home:'꽃밭으로'},duck:{at:POOL,get:'오리 뜨기',put:'오리 내려놓기',geting:'오리 뜨는 중',puting:'오리 놓는 중',to:'오리로',home:'수영장으로'}};
-const putBack=(r,p)=>{const[x,z]=p||r.home;r.state='ground';r.dirty=true;r.k=1;r.m.position.set(x,floorAt(x,z)+baseY(r),z);if(r.duck){r.vy=r.w=0;r.yaw=r.yaw0;r.m.rotation.set(0,r.yaw,0)}};
+const putBack=(r,p)=>{const[x,z]=p||r.home;r.state='ground';r.dirty=true;r.k=1;if(r.duck)r.m.scale.setScalar(1);r.m.position.set(x,floorAt(x,z)+baseY(r),z);if(r.duck){r.vy=r.w=0;r.yaw=r.yaw0;r.m.rotation.set(0,r.yaw,0)}};
 const setItems=(k,all)=>rocks.forEach(r=>{if(kind(r)==k&&r.state!='held'&&(all||!r.big||inZone(r)))putBack(r)});
-const inZone=r=>{if(r.duck)return r.state=='swim';const q=r.tree?GARDEN:ZONE;return r.state=='ground'&&hypot(r.m.position.x-q.x,r.m.position.z-q.z)<q.r};
+const inZone=r=>{if(r.duck)return afloat(r);const q=r.tree?GARDEN:ZONE;return r.state=='ground'&&hypot(r.m.position.x-q.x,r.m.position.z-q.z)<q.r};
 const done=()=>rocks.filter(r=>mine(r)&&inZone(r)).length;
 const axis=V(1,0,0);
 // 수영장 테두리에 걸친 것은 안이나 밖으로 옮긴다
@@ -317,6 +372,7 @@ function keepOff(p){const d=poolD(p.x,p.z);if(d>=5.95)return;const k=d<2.2?2.2:d
 function stepRocks(dt){for(const r of rocks){const p=r.m.position;let lx=0,lz=0;
  if(r.state=='held'){where(pocket,v1);r.k=min(1,r.k+dt*2.2);if(r.k<1)p.lerp(v1,min(1,dt*9));else p.copy(v1);
   const y=ex.yaw+ex.up;if(r.tree){lx=sin(y)*.95;lz=cos(y)*.95}else{r.m.rotation.set(0,y,0);r.yaw=y}if(R()<72*D2R){r.state='fall';r.vy=0;ex.held=null}}
+ else if(r.state=='top'||r.state=='hop')stepTop(r,dt);
  else if(r.state=='fall'){r.vy-=9.8*dt;p.y+=r.vy*dt;const wet=inPool(p.x,p.z);
   if(r.duck&&wet){if(p.y<=WATER+.1){r.state='swim';r.vy=max(r.vy,-3);r.w=0;splash(p.x,p.z,55);sfx('splash');sfx('quack')}continue}
   if(wet&&p.y<WATER+.3&&!r.wet){r.wet=true;splash(p.x,p.z,55);sfx('splash')}
@@ -397,12 +453,18 @@ const store=(mode,f)=>new Promise((ok,no)=>{const o=indexedDB.open('duck-sounds'
 const unb=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)).buffer;
 const decode=async p=>{const d=b=>new Promise((ok,no)=>{const q=ac.decodeAudioData(b.slice(0),ok,no);q&&q.catch(no)});return{song:p.song&&await d(p.song),quacks:await Promise.all((p.quacks||[]).map(d))}};
 let ownWait=null;const loadOwn=()=>{if(pack&&!own&&ac&&!ownWait)ownWait=decode(pack).then(o=>{own=o},()=>{}).finally(()=>ownWait=null)};
-store('readonly',s=>s.get('pack')).then(p=>{if(p){pack=p;loadOwn();songUi()}},()=>{});
-function songUi(t){$('songSay').textContent=t||(pack?'넣은 소리를 쓰고 있어요.':'가지고 있는 오리 소리 파일을 넣을 수 있어요. 이 기기에만 저장돼요.');$('songName').textContent=pack?'다른 소리 넣기':'소리 넣기';$('songDel').hidden=!pack}
+// 잠근 소리 파일. 주소 끝에 열쇠가 있는 링크로 열어야 풀린다. 직접 넣은 소리가 있으면 그것이 먼저다
+const readPack=b=>{const j=JSON.parse(new TextDecoder().decode(b));return{song:j.song&&unb(j.song),quacks:(j.quacks||[]).map(unb)}};
+let key=(location.hash.match(/^#s=([\w-]{22})$/)||[])[1];try{if(key)localStorage.setItem('duck-key',key);else key=localStorage.getItem('duck-key')}catch{}
+async function openLocked(n=3){if(!key||!crypto.subtle)return;try{const q=await fetch('sound.bin?v=1');if(!q.ok)throw 0;const b=await q.arrayBuffer(),k=await crypto.subtle.importKey('raw',unb(key.replace(/-/g,'+').replace(/_/g,'/')),'AES-GCM',false,['decrypt']);
+  let d;try{d=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12))}catch{return}
+  if(pack&&pack.mine)return;pack=readPack(d);own=null;loadOwn();songUi()}catch{if(n>1)setTimeout(()=>openLocked(n-1),4000)}}
+store('readonly',s=>s.get('pack')).then(p=>{if(p&&(p.mine||!key)){p.mine=true;pack=p;loadOwn();songUi()}},()=>{}).finally(()=>{if(!pack)openLocked()});
+function songUi(t){$('songSay').textContent=t||(pack?(pack.mine?'넣은 소리를 쓰고 있어요.':'오리 소리가 들어 있어요.'):'가지고 있는 오리 소리 파일을 넣을 수 있어요. 이 기기에만 저장돼요.');$('songName').textContent=pack?'다른 소리 넣기':'소리 넣기';$('songDel').hidden=!(pack&&pack.mine)}
 $('songAdd').addEventListener('click',()=>$('songFile').click());
-$('songDel').addEventListener('click',async()=>{try{await store('readwrite',s=>s.delete('pack'));pack=own=null;songNow&&songNow.stop();songNow=null;tuneEnd=party=0;songUi('처음 소리로 돌아왔어요.')}catch{songUi('소리를 빼지 못했어요. 다시 눌러 주세요.')}});
+$('songDel').addEventListener('click',async()=>{try{await store('readwrite',s=>s.delete('pack'));pack=own=null;songNow&&songNow.stop();songNow=null;tuneEnd=party=0;songUi('처음 소리로 돌아왔어요.');openLocked()}catch{songUi('소리를 빼지 못했어요. 다시 눌러 주세요.')}});
 $('songFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;audio();songUi('소리를 넣는 중이에요.');let p,o;
- try{const b=await f.arrayBuffer();if(new Uint8Array(b)[0]==123){const j=JSON.parse(new TextDecoder().decode(b));p={song:j.song&&unb(j.song),quacks:(j.quacks||[]).map(unb)}}else p={song:b,quacks:pack?pack.quacks:[]};o=await decode(p)}catch{songUi('이 파일은 쓸 수 없어요. 오리 소리 파일이나 음악 파일을 골라 주세요.');return}
+ try{const b=await f.arrayBuffer();if(new Uint8Array(b)[0]==123)p=readPack(b);else p={song:b,quacks:pack?pack.quacks:[]};p.mine=true;o=await decode(p)}catch{songUi('이 파일은 쓸 수 없어요. 오리 소리 파일이나 음악 파일을 골라 주세요.');return}
  songNow&&songNow.stop();songNow=null;tuneEnd=party=0;pack=p;own=o;try{await store('readwrite',s=>s.put(p,'pack'));navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{});songUi()}catch{songUi('지금은 들을 수 있지만 저장하지 못했어요. 다음에 다시 넣어 주세요.')}});
 let songNow=null;
 // 나뭇잎 소리. 돌려주는 값은 소리 길이(초)
@@ -467,13 +529,15 @@ const aim=r=>r.state=='swim'?shore():r.m.position;   // 헤엄치는 오리는 �
 function fetchRock(){const r=wish,w=aim(r),p=polar(w.x,w.z);if(r.state=='fall')return;if(r.state=='held'){wish=null;return}
  if(ex.held||ex.fill>.25){const t=choose();if(t.go)t.go();else autoDump({d:6.4,up:ex.up},1.5,'붓는 중');return}
  if(near(p,4.3,7.5)){if(r.state=='swim'&&!r.ready)return;wish=null;autoRock(r)}else setOff({x:w.x,z:w.z,rock:r,to:ITEM[kind(r)].to})}
-function pickRock(px,py){let b=null;const hit=(x,y,z,rad)=>{v2.set(x,y,z).project(camera);if(v2.z>1)return 9;const size=innerHeight/(2*Math.tan(camera.fov*D2R/2)*hypot(camera.position.x-x,camera.position.y-y,camera.position.z-z))*rad;return hypot((v2.x+1)/2*innerWidth-px,(1-v2.y)/2*innerHeight-py)/max(rad<1?36:30,size*1.25)};
- for(const r of rocks){if(r.state!='ground'&&r.state!='swim')continue;const{x,y,z}=r.m.position,k=r.sc,q=r.big?min(hit(x,y+3.7*k,z,2.2*k),hit(x,y+1.2*k,z,.7*k)):r.tree?min(hit(x,y+2.3,z,1.15),hit(x,y+.8,z,.6)):hit(x,y,z,.75);
+function pickRock(px,py){let b=null;   // 물 위의 오리는 꽃 위로, 땅에 있는 것은 포크레인이 뜨러 간다
+ const hit=(x,y,z,rad)=>{v2.set(x,y,z).project(camera);if(v2.z>1)return 9;const size=innerHeight/(2*Math.tan(camera.fov*D2R/2)*hypot(camera.position.x-x,camera.position.y-y,camera.position.z-z))*rad;return hypot((v2.x+1)/2*innerWidth-px,(1-v2.y)/2*innerHeight-py)/max(rad<1?36:30,size*1.25)};
+ for(const r of[...rocks,tube]){if(r.state!='ground'&&r.state!='swim')continue;const{x,y,z}=r.m.position,k=r.sc,q=r.big?min(hit(x,y+3.7*k,z,2.2*k),hit(x,y+1.2*k,z,.7*k)):r.tree?min(hit(x,y+2.3,z,1.15),hit(x,y+.8,z,.6)):hit(x,y,z,.75);
   // 겹쳐 보이면 앞에 있는 것을 고른다
   if(q<1){const d=(q<.8?0:1e4)+camera.position.distanceTo(r.m.position);if(!b||d<b.d)b={d,r}}}
  // 분수를 누르면 노래하며 물을 높이 뿜는다
- {const lx=l=>POOL.x+l*cos(LEAF),lz=l=>POOL.z-l*sin(LEAF);if((!b||b.d>1e4||camera.position.distanceTo(b.r.m.position)>camera.position.distanceTo(v1.set(lx(2),3.8,lz(2))))&&min(hit(lx(1.7),3.6,lz(1.7),.5),hit(lx(2.4),3.9,lz(2.4),.5))<1){squeeze();return true}}
+ {const lx=l=>POOL.x+l*cos(LEAF),lz=l=>POOL.z-l*sin(LEAF);if((!b||b.d>1e4||camera.position.distanceTo(b.r.m.position)>camera.position.distanceTo(v1.set(lx(2.4),3.9,lz(2.4))))&&min(hit(lx(2),3.8,lz(2),.6),hit(lx(2.8),4,lz(2.8),.55))<1){squeeze();return true}}
  if(!b){if(hit(POOL.x,3,POOL.z,1.5)<1){dance();return true}return false}
+ if(b.r.state=='swim'){climb(b.r);return true}
  if(b.r.duck)sfx('quack');
  cancel();trip=null;wish=b.r;sfx('tap');return true}
 function decide(){
@@ -605,7 +669,7 @@ function goal(t){if(ex.held&&ex.held.duck&&(!auto.length||trip))return shore().D
  if(away||(ex.fill<=.25&&!ex.held&&(!f||f.h<-.3))){if(!away){const p=job=='truck'?PILE_A:PILE_B;return{x:p.x,z:p.z,pile:true,to:'흙더미로'}}return{x:s[0],z:s[1],spot:true,to:job=='truck'?'트럭으로':'구덩이로'}}return null}
 function hud(){const t=decide(),g=trip||t.g||null;let say='';
  if(tk.blocked)say='트럭 앞이 막혔어요. 포크레인을 옆으로 옮겨 주세요.';
- else if(finished||auto.length||trip)say='';else if(g)say=`노란 버튼을 누르면 ${g.to} 가요.`;else if(t.wait)say='트럭이 돌아오고 있어요. 잠깐 기다려요.';
+ else if(finished||auto.length||trip)say='';else if(g)say=job=='duck'&&!ex.held&&swimming()?'물 위 오리를 누르면 꽃에 올라가요.':`노란 버튼을 누르면 ${g.to} 가요.`;else if(t.wait)say='트럭이 돌아오고 있어요. 잠깐 기다려요.';
  else if(job=='free')say='';else say=`노란 버튼을 누르면 ${{'파기':'흙을 파요','트럭에 붓기':'트럭에 흙을 부어요','구덩이에 붓기':'구덩이에 흙을 부어요','구덩이에 넣기':'구덩이에 바위를 넣어요','구덩이에 심기':'구덩이에 나무를 심어요','나무 뜨기':'나무를 뿌리째 퍼올려요','나무 심기':'나무를 심어요','바위 들기':'바위를 들어요','오리 뜨기':'오리를 떠요','수영장에 넣기':'오리를 수영장에 넣어요','오리 내려놓기':'오리를 내려놓아요','바위 놓기':'동그라미 안에 바위를 놓아요','붓기':'흙을 부어요'}[t.name]}.`+(job=='pit'&&t.name=='파기'?' 바위나 나무를 눌러도 돼요.':'')+(job=='duck'&&t.name=='수영장에 넣기'&&swimming()==2?' 세 마리가 모이면 노래가 나와요.':'');
  const n=progress();{const u=job=='pit'?5:1;if(floor(n*u+.01)>floor(count*u+.01)&&!finished)sfx('count')}count=n;
  if(moving()&&n>=need()||job=='pit'&&n>=1&&!auto.length)finish();
@@ -642,5 +706,5 @@ function tick(dt){let busy=false;if(!paused){if(playing)busy=stepMachine(dt);els
 let last=0;function loop(t){requestAnimationFrame(loop);const dt=min(.05,(t-last)/1000||.016);last=t;tick(dt);gl.render(scene,camera)}
 fit();place();ui();songUi();requestAnimationFrame(loop);
 // 점검용: 화면 없이 시간을 빨리 돌린다
-window.__game={pick(r){cancel();trip=null;wish=r},gl,fence,truck,ex,tk,rocks,keys:down,act,decide,progress,start,run(s){for(let i=0;i<s*60;i++)tick(1/60);gl.render(scene,camera)},get job(){return job},get finished(){return finished},auto:()=>auto.length||(trip||wish?1:0),cam,camera,get wish(){return wish},inPit,squeeze,get own(){return own},get leaf(){return{press,gush,leafN}},get songOn(){return ac&&ac.currentTime<tuneEnd},LEAF,ducks,POOL,dance,swimming,floorAt,get sound(){return{ac,out}},height};
+window.__game={pick(r){cancel();trip=null;wish=r},gl,fence,truck,ex,tk,rocks,keys:down,act,decide,progress,start,run(s){for(let i=0;i<s*60;i++)tick(1/60);gl.render(scene,camera)},get job(){return job},get finished(){return finished},auto:()=>auto.length||(trip||wish?1:0),cam,camera,get wish(){return wish},inPit,squeeze,get own(){return own},get leaf(){return{press,gush,leafN}},get songOn(){return ac&&ac.currentTime<tuneEnd},LEAF,ducks,tube,flock,climb,get top(){return top},POOL,dance,swimming,floorAt,get sound(){return{ac,out}},height};
 }
