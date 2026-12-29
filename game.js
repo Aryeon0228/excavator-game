@@ -19,9 +19,12 @@ try{gl=new THREE.WebGLRenderer({canvas:$('c'),antialias:true})}
 catch(e){document.body.innerHTML='<p id="fail">3D 화면을 열지 못했습니다. 크롬을 최신 버전으로 업데이트한 뒤 다시 열어 주세요.</p>';throw e}
 gl.setPixelRatio(min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.5:2));gl.shadowMap.enabled=true;gl.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(50,1,.1,400);
-{const c=document.createElement('canvas');c.width=2;c.height=256;const g=c.getContext('2d'),q=g.createLinearGradient(0,0,0,256);
- q.addColorStop(0,'#5da9d6');q.addColorStop(.6,'#b9dfee');q.addColorStop(1,'#e6f0ea');g.fillStyle=q;g.fillRect(0,0,2,256);
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;scene.background=t}
+// 하늘은 둥근 막으로 둘러싸서, 올려다보면 실제로 위쪽 하늘이 보인다
+const sky=(()=>{const c=document.createElement('canvas');c.width=2;c.height=512;const g=c.getContext('2d'),q=g.createLinearGradient(0,0,0,512);
+ for(const[p,k]of[[0,'#3f8fc4'],[.25,'#5da9d6'],[.42,'#b9dfee'],[.5,'#e0eeea'],[1,'#e0eeea']])q.addColorStop(p,k);g.fillStyle=q;g.fillRect(0,0,2,512);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.SphereGeometry(300,32,24),new THREE.MeshBasicMaterial({map:t,side:THREE.BackSide,fog:false,depthWrite:false}));m.renderOrder=-1;scene.add(m);
+ const w=new THREE.MeshBasicMaterial({color:'#f6fbfc',fog:false}),b=new THREE.SphereGeometry(1,16,10);
+ for(let i=0;i<9;i++){const a=i*.7+.3,h=70+(i*37%50),d=190;for(const[x,y,k]of[[0,0,13],[-13,-2,9],[13,-2,10],[4,5,9]]){const o=new THREE.Mesh(b,w);o.position.set(cos(a)*d-sin(a)*x,h+y,sin(a)*d+cos(a)*x);o.scale.set(k,k*.45,k);m.add(o)}}return m})();
 scene.fog=new THREE.Fog('#d3e7ea',60,190);
 scene.add(new THREE.HemisphereLight('#dff1ff','#a58a5e',1.7));
 const sun=new THREE.DirectionalLight('#fff0d2',2.6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
@@ -240,7 +243,7 @@ const JOBS={truck:{name:'트럭에 흙 싣기',ic:'local_shipping',spot:[1.2,0,0
  rock:{name:'바위 옮기기',ic:'front_loader',spot:[-4,-6.5,PI],next:'truck',end:'바위를 다 옮겼어요'},
  free:{name:'자유롭게 놀기',ic:'explore',spot:[1.2,0,0]}};
 let job='free',playing=false,paused=false,finished=false,count=0;
-function setup(){finished=false;$('done').hidden=true;tk.t=0;
+function setup(){finished=false;trip=null;$('done').hidden=true;tk.t=0;
  let v=0;if(job=='truck'||job=='free'){each(PILE_A.x,PILE_A.z,PILE_A.r,k=>v+=max(0,H[k]),true);if(v*C*C<30)makePile(PILE_A)}
  if(job=='truck'&&tk.state=='wait')tk.load=0;
  if(job=='pit'){v=0;each(PILE_B.x,PILE_B.z,PILE_B.r,k=>v+=max(0,H[k]),true);if(v*C*C<30)makePile(PILE_B);makePit();pitFull=pitHole()}
@@ -248,7 +251,7 @@ function setup(){finished=false;$('done').hidden=true;tk.t=0;
  count=progress();$('jobname').textContent=JOBS[job].name;$('next').textContent=JOBS[job].next?'다음: '+JOBS[JOBS[job].next].name:'';$('next').hidden=!JOBS[job].next;
  $('dots').hidden=!(job=='truck'||job=='rock');$('bar').hidden=job!='pit';$('dots').innerHTML=Array(5).fill(`<i>${icon('check')}</i>`).join('');lastHud=''}
 const progress=()=>job=='truck'?(finished?CAP:tk.state=='wait'?min(CAP,floor(tk.load+.06)):0):job=='rock'?rocks.filter(inZone).length:job=='pit'?clamp((1-pitHole()/pitFull)/.76,0,1):0;
-function place(){const s=JOBS[job].spot;cancel();ex.x=s[0];ex.z=s[1];ex.yaw=s[2];ex.up=0;ex.v=ex.turn=0;ex.y=height(ex.x,ex.z);Object.assign(ex,CARRY());cam.snap=true}
+function place(){const s=JOBS[job].spot;cancel();trip=null;ex.x=s[0];ex.z=s[1];ex.yaw=s[2];ex.up=0;ex.v=ex.turn=0;ex.y=height(ex.x,ex.z);Object.assign(ex,CARRY());cam.snap=true;cam.off=cam.pitch=cam.offT=cam.pitT=cam.vo=cam.vp=0;cam.zoom=1}
 function finish(){if(finished)return;finished=true;sfx('done');$('donename').textContent=JOBS[job].end;$('go').textContent='다음: '+JOBS[JOBS[job].next].name;$('done').hidden=false}
 function start(j,move=true){job=j;playing=true;paused=false;setup();if(move)place();ui()}
 
@@ -273,8 +276,21 @@ function autoDump(p,y,name,back){const r=clamp(p.d,4.6,8),up=p.up,k=x=>x*D2R;bus
  const q=(rr,dy=0)=>reach(r+L3*cos(rr)*.5,y+dy-L3*sin(rr)*.5+L3*.5,rr);
  auto=[step(()=>({...q(k(186),.4),up}),0),step(()=>({...q(k(58),.4),up}),1.3),step(()=>({...q(k(48),.5),up}),.6),step(()=>({...q(k(100),.9),up}),.6),swingTo(back??up)]}
 function lowPit(){let b=null;each(PIT.x,PIT.z,PIT.r-.6,(k)=>{const x=gx(k%N),z=gx(floor(k/N)),s=H[k]+hypot(x-PIT.x,z-PIT.z)*.08;if(near(polar(x,z),4.4,8)&&(!b||s<b.s))b={s,x,z}},true);return b}
+// 버튼 하나로 다음 자리까지 알아서 운전한다. 직접 조작하면 바로 멈춘다
+let trip=null,driveT=0;
 function decide(){
- if(auto.length)return{name:busyName};
+ if(trip)return{name:'가는 중'};
+ if(finished&&!auto.length)return{name:'다음 작업',go:()=>start(JOBS[job].next,false)};
+ const t=choose(),g=goal(t);return g?{name:g.to+' 가기',go:()=>setOff(g),g}:t}
+function setOff(g){auto=[step(()=>({...CARRY(),up:0}),.6)];busyName='가는 중';trip={...g,t:0,max:hypot(g.x-ex.x,g.z-ex.z)/(opt.slow?1:2)+14}}
+function pilot(dt){const p=trip,d=hypot(p.x-ex.x,p.z-ex.z);p.t+=dt;
+ if(p.spot?d<.5||p.turning:!goal(choose())){if(!p.spot){trip=null;return[0,0]}p.turning=true;const e=wrap(JOBS[job].spot[2]-ex.yaw);if(abs(e)<.05){trip=null;return[0,0]}return[0,clamp(e*2.5,-1,1)]}
+ if(p.t>p.max){ // 무언가에 걸려 오래 걸리면 바로 옮겨 준다
+  if(p.spot)[ex.x,ex.z,ex.yaw]=JOBS[job].spot;else{const a=atan2(-4-p.x,-4-p.z);ex.x=min(4.5,p.x+sin(a)*6.4);ex.z=p.z+cos(a)*6.4;ex.yaw=atan2(p.x-ex.x,p.z-ex.z)}ex.up=ex.v=ex.turn=0;cancel();trip=null;return[0,0]}
+ if(!p.spot&&!p.pile&&d<4.6)return[-.7,0];
+ const e=wrap(atan2(p.x-ex.x,p.z-ex.z)-ex.yaw);return[abs(e)<.5?clamp(d*.8,.25,1):0,clamp(e*2.5,-1,1)]}
+function choose(){
+ if(auto.length&&!trip)return{name:busyName};
  if(ex.held){const z=polar(ZONE.x,ZONE.z);if(near(z,4.4,8)){const n=rocks.filter(inZone).length,t=n*2.4,p=polar(ZONE.x+(n?cos(t)*1.7:0),ZONE.z+(n?sin(t)*1.7:0));return{name:'바위 놓기',go:()=>autoDump(p,.9,'바위 놓는 중')}}
   return{name:'바위 놓기',far:job=='rock',go:()=>autoDump({d:6.4,up:ex.up},.9,'바위 놓는 중')}}
  if(ex.fill>.25){const b=bedPos();if(near(b)&&tk.state=='wait'&&tk.load<CAP-.06)return{name:'트럭에 붓기',go:()=>autoDump(b,3.2,'트럭에 붓는 중',digYaw)};
@@ -313,8 +329,11 @@ const ax=(p,n)=>(keys[p]?1:0)-(keys[n]?1:0),vel={a:0,s:0,b:0,up:0};
 const over=()=>where(tip,v1).y-max(height(v1.x,v1.z),FLOOR);
 // 바가지가 땅속으로 너무 들어가면 큰 팔을 살짝 들어 준다
 function glide(){const lim=noDig?-.02:ex.fill>=1||ex.held?-.06:-.32;pose();for(let i=0;i<70;i++){const o=over();if((o>lim&&v1.y>FLOOR)||ex.a>=LIM.a[1])break;ex.a+=.012;pose()}}
-function stepMachine(dt){const sp=opt.slow?.55:1,drive=ax('KeyW','KeyS'),turn=ax('KeyA','KeyD'),sw=ax('KeyQ','KeyE'),lv=[ax('KeyR','KeyF'),ax('KeyG','KeyT'),ax('KeyY','KeyH')];
- if(auto.length&&(drive||turn||sw||lv.some(Boolean)))cancel();
+function stepMachine(dt){let drive=ax('KeyW','KeyS'),turn=ax('KeyA','KeyD');const sp=opt.slow?.55:1,sw=ax('KeyQ','KeyE'),lv=[ax('KeyR','KeyF'),ax('KeyG','KeyT'),ax('KeyY','KeyH')];
+ if((auto.length||trip)&&(drive||turn||sw||lv.some(Boolean))){cancel();trip=null}
+ if(trip)[drive,turn]=pilot(dt);
+ // 계속 운전하면 몸통을 천천히 바퀴 방향으로 맞춰, 보이는 앞쪽으로 가게 한다
+ driveT=drive&&!sw&&!lv.some(Boolean)&&!auto.length?driveT+dt:0;if(driveT>.4){ex.up=wrap(ex.up);ex.up-=clamp(ex.up,-.9*dt,.9*dt)}
  const k=1-Math.exp(-dt*6);ex.v=lerp(ex.v,drive*3.2*sp,k);ex.turn=lerp(ex.turn,turn*.75*sp,k);if(abs(ex.v)<.01)ex.v=0;if(abs(ex.turn)<.004)ex.turn=0;
  ex.yaw+=ex.turn*dt;const nx=clamp(ex.x+sin(ex.yaw)*ex.v*dt,-35,35),nz=clamp(ex.z+cos(ex.yaw)*ex.v*dt,-35,35),T=truck.position;
  const hit=(x,z)=>max(abs(x-T.x)-3.3,abs(z-T.z)-6.3);if(hit(nx,nz)>0||hit(nx,nz)>=hit(ex.x,ex.z)){ex.x=nx;ex.z=nz}else ex.v=0;
@@ -338,33 +357,47 @@ function soilWork(dt){const o=over(),r=R(),x=v1.x,y=v1.y,z=v1.z;
 
 /* ---------- 카메라 ---------- */
 const CAMS=[['뒤에서',.35,.42,14.5],['운전석',0,.2,0],['옆에서',PI/2,.22,16],['위에서',0,1.3,21]];
-const cam={i:0,yaw:0,off:0,pitch:0,zoom:1,snap:true,pos:V(0,0,0),look:V(0,0,0)};
-function nextCam(){cam.i=(cam.i+1)%4;cam.off=cam.pitch=0;cam.zoom=1;cam.snap=true;$('camname').textContent=CAMS[cam.i][0]}
-{const pts=new Map(),cv=$('c');let pin0=0;cv.addEventListener('pointerdown',e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);cv.setPointerCapture(e.pointerId);pin0=0});
- cv.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p||!playing)return;if(pts.size==1){cam.off-=(e.clientX-p[0])*.006;cam.pitch=clamp(cam.pitch+(e.clientY-p[1])*.005,-1.2,1.1)}p[0]=e.clientX;p[1]=e.clientY;if(pts.size==2){const[a,b]=[...pts.values()],d=hypot(a[0]-b[0],a[1]-b[1]);if(pin0)cam.zoom=clamp(cam.zoom*pin0/d,.5,2);pin0=d}});
- for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{pts.delete(e.pointerId);pin0=0});cv.addEventListener('wheel',e=>{e.preventDefault();cam.zoom=clamp(cam.zoom*(1+e.deltaY*.001),.5,2)},{passive:false})}
-function stepCam(dt){const w=innerWidth,h=innerHeight,tall=w<h;
+const cam={i:0,yaw:0,off:0,pitch:0,offT:0,pitT:0,vo:0,vp:0,free:9,lift:0,zoom:1,snap:true,pos:V(0,0,0),look:V(0,0,0)};
+// 위아래 끝에 가까울수록 천천히 움직여 벽에 부딪히는 느낌을 없앤다
+const LOOK=()=>cam.i==1?[-.95,1.1]:[-.26,1.48];
+function pitchBy(d){const[lo,hi]=LOOK(),q=CAMS[cam.i][2]+cam.pitT,room=d>0?hi-q:q-lo;cam.pitT=clamp(q+d*clamp(room/.4,0,1),lo,hi)-CAMS[cam.i][2]}
+function turnView(a,b,t){const dt=clamp((t-cam.last)/1000,.004,.05);cam.last=t;cam.offT+=a;pitchBy(b);cam.vo=lerp(cam.vo,a/dt,.35);cam.vp=lerp(cam.vp,b/dt,.35)}
+function nextCam(){cam.i=(cam.i+1)%4;cam.off=cam.pitch=cam.offT=cam.pitT=cam.vo=cam.vp=0;cam.zoom=1;cam.snap=true;$('camname').textContent=CAMS[cam.i][0]}
+{const pts=new Map(),cv=$('c');let pin0=0;cv.addEventListener('pointerdown',e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);cv.setPointerCapture(e.pointerId);pin0=0;cam.held=pts.size;cam.vo=cam.vp=0;cam.last=e.timeStamp});
+ cv.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p||!playing)return;if(pts.size==1)turnView(-(e.clientX-p[0])*4/max(innerWidth,700),(e.clientY-p[1])*2.6/max(innerHeight,500),e.timeStamp);p[0]=e.clientX;p[1]=e.clientY;if(pts.size==2){const[a,b]=[...pts.values()],d=hypot(a[0]-b[0],a[1]-b[1]);if(pin0)cam.zoom=clamp(cam.zoom*pin0/d,.5,2);pin0=d}});
+ for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(!pts.delete(e.pointerId))return;pin0=0;cam.held=pts.size;if(e.timeStamp-cam.last>80)cam.vo=cam.vp=0});cv.addEventListener('wheel',e=>{e.preventDefault();cam.zoom=clamp(cam.zoom*(1+e.deltaY*.001),.5,2)},{passive:false})}
+function stepCam(dt,moving){const w=innerWidth,h=innerHeight,tall=w<h;
  if(!playing){const d=tall?15:15;camera.position.set(ex.x-9,4.6,ex.z+d);camera.lookAt(ex.x,2,ex.z+2);
   camera.setViewOffset(w,h,tall?0:-w*.17,tall?h*.26:0,w,h);cam.snap=true;return}
  if(camera.view)camera.clearViewOffset();
- const[,off,pit,dist]=CAMS[cam.i],y=ex.yaw+ex.up;cam.yaw=cam.snap?y:cam.yaw+wrap(y-cam.yaw)*min(1,dt*1.8);
- if(cam.i==1){const yy=y+cam.off;where(cab,v1);const s=sin(y),c=cos(y);camera.position.set(v1.x+s*.15,v1.y+1.45,v1.z+c*.15);const p=pit+cam.pitch;camera.lookAt(v1.x+sin(yy-.12)*9,v1.y+1.45-9*sin(p),v1.z+cos(yy-.12)*9);camera.fov=68}
- else{const t=cam.yaw+off+cam.off,p=clamp(pit+cam.pitch,.06,1.5),d=dist*cam.zoom*(tall?1.3:1),fx=sin(cam.yaw)*3,fz=cos(cam.yaw)*3;v2.set(ex.x+fx,ex.y+1.6,ex.z+fz);
-  if(cam.snap)cam.look.copy(v2);else cam.look.lerp(v2,min(1,dt*6));v1.set(cam.look.x-sin(t)*cos(p)*d,cam.look.y+sin(p)*d,cam.look.z-cos(t)*cos(p)*d);v1.y=max(v1.y,height(v1.x,v1.z)+.6);camera.position.copy(v1);camera.lookAt(cam.look);camera.fov=50}
+ const[,off,pit,dist]=CAMS[cam.i],y=ex.yaw+ex.up;
+ // 손을 떼면 미끄러지듯 멈춘다
+ if(!cam.held){cam.offT+=clamp(cam.vo,-4,4)*dt;pitchBy(clamp(cam.vp,-3,3)*dt);const k=Math.exp(-dt*11);cam.vo*=k;cam.vp*=k}
+ // 하늘을 보다가 움직이기 시작하면 시선이 천천히 포크레인으로 돌아온다
+ if(!cam.held&&moving&&cam.i!=1&&pit+cam.pitT<.2)cam.pitT=min(.2-pit,cam.pitT+dt*.6);
+ {const k=1-Math.exp(-dt*22);cam.off=lerp(cam.off,cam.offT,k);cam.pitch=lerp(cam.pitch,cam.pitT,k)}
+ // 직접 돌려 보는 동안과 그 직후에는 몸통을 따라 돌지 않는다
+ cam.free=cam.held?0:cam.free+dt;cam.yaw=cam.snap?y:cam.yaw+wrap(y-cam.yaw)*min(1,dt*1.8*smooth(clamp((cam.free-1)/1.5,0,1)));
+ if(cam.i==1){const yy=y+cam.off-.12,p=pit+cam.pitch;where(cab,v1);camera.position.set(v1.x+sin(y)*.15,v1.y+1.45,v1.z+cos(y)*.15);camera.lookAt(camera.position.x+sin(yy)*cos(p),camera.position.y-sin(p),camera.position.z+cos(yy)*cos(p));camera.fov=68}
+ else{const t=cam.yaw+off+cam.off,q=pit+cam.pitch,p=.09+.12*Math.log1p(Math.exp((q-.09)/.12)),d=dist*cam.zoom*(tall?1.3:1),k=3*max(0,cos(cam.off));
+  v2.set(ex.x+sin(cam.yaw)*k,ex.y+1.6,ex.z+cos(cam.yaw)*k);if(cam.snap)cam.look.copy(v2);else cam.look.lerp(v2,min(1,dt*6));
+  v1.set(cam.look.x-sin(t)*cos(p)*d,cam.look.y+sin(p)*d,cam.look.z-cos(t)*cos(p)*d);
+  const g=height(v1.x,v1.z),need=max(0,g+.8-v1.y);cam.lift=cam.snap?need:lerp(cam.lift,need,min(1,dt*(need>cam.lift?10:3)));v1.y=max(v1.y+cam.lift,g+.3);camera.position.copy(v1);
+  // 바닥 높이보다 더 내려가려 하면 카메라는 멈추고 시선이 하늘로 올라간다
+  const a=atan2(v1.y-cam.look.y,cos(p)*d)-max(0,p-q);camera.lookAt(v1.x+sin(t)*cos(a),v1.y-sin(a),v1.z+cos(t)*cos(a));camera.fov=50}
  cam.snap=false;camera.updateProjectionMatrix()}
 const fit=()=>{gl.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()};addEventListener('resize',fit);
 
 /* ---------- 안내 ---------- */
 let lastHud='',hudT=0;
-function goal(t){if(finished||job=='free'||auto.length)return null;const s=JOBS[job].spot;
- if(job=='rock'){if(ex.held)return t.far?{x:ZONE.x,z:ZONE.z,say:'파란 동그라미 가까이 가세요.'}:null;if(t.name=='바위 들기')return null;let b=null;for(const r of rocks)if(r.state=='ground'&&!inZone(r)){const d=polar(r.m.position.x,r.m.position.z).d;if(!b||d<b.d)b={d,x:r.m.position.x,z:r.m.position.z}}
-  return b&&{...b,say:b.d<4.2?'바위와 너무 가까워요. 뒤로 조금 가세요.':'화살표를 따라 바위 가까이 가세요.'}}
- const need=job=='truck'?!near(polar(ROAD,TZ-1.1)):!lowPit();const f=need?null:findSoil();
- if(need||(ex.fill<=.25&&(!f||f.h<-.3)))return{x:s[0],z:s[1],spot:true,say:need?'화살표를 따라 파란 동그라미로 가세요.':'흙더미 쪽으로 조금 더 가세요.',pile:!need};return null}
-function hud(){const t=decide();let g=goal(t),say='';
- if(g&&g.pile){const p=job=='truck'?PILE_A:PILE_B;g={...g,x:p.x,z:p.z,spot:false}}
+function goal(t){if(finished||job=='free'||auto.length&&!trip)return null;const s=JOBS[job].spot;
+ if(job=='rock'){if(ex.held)return t.far?{x:ZONE.x,z:ZONE.z,to:'동그라미로'}:null;if(t.name=='바위 들기')return null;let b=null;for(const r of rocks)if(r.state=='ground'&&!inZone(r)){const d=polar(r.m.position.x,r.m.position.z).d;if(!b||d<b.d)b={d,x:r.m.position.x,z:r.m.position.z}}
+  return b&&{...b,to:'바위로'}}
+ const need=trip&&trip.spot||(job=='truck'?!near(polar(ROAD,TZ-1.1)):!lowPit());const f=need?null:findSoil();
+ if(need||(ex.fill<=.25&&(!f||f.h<-.3))){if(!need){const p=job=='truck'?PILE_A:PILE_B;return{x:p.x,z:p.z,pile:true,to:'흙더미로'}}return{x:s[0],z:s[1],spot:true,to:job=='truck'?'트럭으로':'구덩이로'}}return null}
+function hud(){const t=decide(),g=trip||t.g||null;let say='';
  if(tk.blocked)say='트럭 앞이 막혔어요. 포크레인을 옆으로 옮겨 주세요.';
- else if(finished||auto.length)say='';else if(g)say=g.say;else if(t.wait)say='트럭이 돌아오고 있어요. 잠깐 기다려요.';
+ else if(finished||auto.length||trip)say='';else if(g)say=`노란 버튼을 누르면 ${g.to} 가요.`;else if(t.wait)say='트럭이 돌아오고 있어요. 잠깐 기다려요.';
  else if(job=='free')say='';else say=`노란 버튼을 누르면 ${{'파기':'흙을 파요','트럭에 붓기':'트럭에 흙을 부어요','구덩이에 붓기':'구덩이에 흙을 부어요','바위 들기':'바위를 들어요','바위 놓기':'동그라미 안에 바위를 놓아요','붓기':'흙을 부어요'}[t.name]}.`;
  const n=progress();{const u=job=='pit'?5:1;if(floor(n*u+.01)>floor(count*u+.01)&&!finished)sfx('count')}count=n;
  if(job=='rock'&&n>=5||job=='pit'&&n>=1&&!auto.length)finish();
@@ -384,7 +417,7 @@ $('cols').innerHTML=COLORS.map(([c,n])=>`<button role="radio" style="background:
 [...$('cols').children].forEach((b,i)=>b.addEventListener('click',()=>{opt.color=i;save();ui()}));
 click('act',act);click('cam',nextCam);click('lev',()=>{release();opt.levers=!opt.levers;save();ui()});click('mute',()=>{opt.mute=!opt.mute;save();ui()});click('set',()=>pause(true));click('resume',()=>pause(false));
 click('slow',()=>{opt.slow=true;save();ui()});click('norm',()=>{opt.slow=false;save();ui()});for(const i of['eng','fx'])$(i).addEventListener('input',e=>{opt[i]=+e.target.value;save()});
-click('home',()=>{place();pause(false)});click('quit',()=>{playing=paused=false;$('done').hidden=true;job='free';place();ui()});
+click('home',()=>{place();pause(false)});click('jobsBtn',()=>{release();playing=paused=false;$('done').hidden=true;job='free';place();ui()});
 click('again',()=>start(job,false));click('go',()=>start(JOBS[job].next,false));
 
 /* ---------- 시작 ---------- */
@@ -393,10 +426,10 @@ function tick(dt){let busy=false;if(!paused){if(playing)busy=stepMachine(dt);els
   stepTruck(dt);stepRocks(dt);relax(dt);stepDust(dt)}
  scene.updateMatrixWorld();drawRams();drawPads();if((hudT+=dt)>.12&&playing&&!paused){hudT=0;hud()}
  if(!playing)pin.visible=guide.visible=spotRing.visible=zoneRing.visible=false;
- stepCam(dt);pin.rotation.set(0,0,PI);pin.lookAt(camera.position.x,pin.position.y,camera.position.z);pin.rotateZ(PI);
- sun.target.position.set(ex.x,0,ex.z);sun.position.set(ex.x-18,34,ex.z-6);stepSound(busy)}
+ stepCam(dt,busy);pin.rotation.set(0,0,PI);pin.lookAt(camera.position.x,pin.position.y,camera.position.z);pin.rotateZ(PI);
+ sky.position.copy(camera.position);sun.target.position.set(ex.x,0,ex.z);sun.position.set(ex.x-18,34,ex.z-6);stepSound(busy)}
 let last=0;function loop(t){requestAnimationFrame(loop);const dt=min(.05,(t-last)/1000||.016);last=t;tick(dt);gl.render(scene,camera)}
 fit();place();ui();requestAnimationFrame(loop);
 // 점검용: 화면 없이 시간을 빨리 돌린다
-window.__game={ex,tk,rocks,keys:down,act,decide,progress,start,run(s){for(let i=0;i<s*60;i++)tick(1/60);gl.render(scene,camera)},get job(){return job},get finished(){return finished},auto:()=>auto.length,get sound(){return{ac,out}},height};
+window.__game={ex,tk,rocks,keys:down,act,decide,progress,start,run(s){for(let i=0;i<s*60;i++)tick(1/60);gl.render(scene,camera)},get job(){return job},get finished(){return finished},auto:()=>auto.length||(trip?1:0),cam,camera,get sound(){return{ac,out}},height};
 }
