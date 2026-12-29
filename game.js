@@ -49,12 +49,13 @@ function rbox(w,h,d,m,p,x,y,z,r=.1){const s=new THREE.Shape(),a=d/2-r,b=h/2-r;
  g.translate(0,0,-(w-2*k)/2);g.rotateY(-PI/2);return mesh(g,m,p,x,y,z)}
 
 /* ---------- 땅: 0.5m 격자. 파고 쌓을 수 있다 ---------- */
-const N=161,S=80,C=S/(N-1),H=new Float32Array(N*N),W=new Float32Array(N*N),FLOOR=-2.4,ROAD=8;
+const N=401,S=200,C=S/(N-1),H=new Float32Array(N*N),W=new Float32Array(N*N),FLOOR=-2.4,ROAD=8;
 const gi=v=>(v+S/2)/C,gx=i=>i*C-S/2;
 const tg=new THREE.BufferGeometry(),tp=new Float32Array(N*N*3),tn=new Float32Array(N*N*3),tc=new Float32Array(N*N*3),noise=new Float32Array(N*N);
-{const ix=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=j*N+i;tp[k*3]=gx(i);tp[k*3+2]=gx(j);noise[k]=rnd();if(i<N-1&&j<N-1)ix.push(k,k+N,k+1,k+1,k+N,k+N+1)}
- tg.setIndex(ix);for(const[n,a]of[['position',tp],['normal',tn],['color',tc]])tg.setAttribute(n,new THREE.BufferAttribute(a,3).setUsage(THREE.DynamicDrawUsage))}
-const ground=mesh(tg,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),scene,0,0,0,false);ground.frustumCulled=false;
+{for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=j*N+i;tp[k*3]=gx(i);tp[k*3+2]=gx(j);noise[k]=max(abs(gx(i)),abs(gx(j)))<=40?rnd():abs(sin(k*12.9898)*43758.5453)%1}
+ for(const[n,a]of[['position',tp],['normal',tn],['color',tc]])tg.setAttribute(n,new THREE.BufferAttribute(a,3).setUsage(THREE.DynamicDrawUsage))}
+{const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),B=80;for(let q=0;q<N-1;q+=B)for(let p=0;p<N-1;p+=B){const ix=[];for(let j=q;j<q+B;j++)for(let i=p;i<p+B;i++){const k=j*N+i;ix.push(k,k+N,k+1,k+1,k+N,k+N+1)}
+ const g=new THREE.BufferGeometry();g.setIndex(ix);for(const n of['position','normal','color'])g.setAttribute(n,tg.attributes[n]);g.boundingSphere=new THREE.Sphere(V(gx(p+B/2),0,gx(q+B/2)),30);mesh(g,m,scene,0,0,0,false)}}
 const col=c=>new THREE.Color(c),cSand=col('#d2b078'),cSand2=col('#c49f68'),cSoil=col('#7d5232'),cSoil2=col('#5f3c23'),cRoad=col('#8b8b87'),cGrass=col('#86ab57'),tmpc=new THREE.Color();
 function height(x,z){const a=gi(x),b=gi(z);if(a<0||b<0||a>=N-1||b>=N-1)return 0;const i=a|0,j=b|0,u=a-i,v=b-j,k=j*N+i;
  return lerp(lerp(H[k],H[k+1],u),lerp(H[k+N],H[k+N+1],u),v)}
@@ -65,7 +66,7 @@ function refresh(i0,i1,j0,j1){i0=max(0,i0);j0=max(0,j0);i1=min(N-1,i1);j1=min(N-
   if(abs(x-ROAD)<=2.5)tmpc.copy(cRoad).multiplyScalar(.94+noise[k]*.1);
   if(W[k]>0){const s=cSoil.clone().lerp(cSoil2,noise[k]*.7+clamp(-H[k]*.3,0,.5));tmpc.lerp(s,min(1,W[k]))}
   tc[q]=tmpc.r;tc[q+1]=tmpc.g;tc[q+2]=tmpc.b}
- for(const n of['position','normal','color'])tg.attributes[n].needsUpdate=true}
+ for(const n of['position','normal','color']){const a=tg.attributes[n];a.addUpdateRange(j0*N*3,(j1-j0+1)*N*3);a.needsUpdate=true}}
 let slides=[];
 const touchSoil=(x,z,r=4)=>{const near=slides.find(s=>hypot(s.x-x,s.z-z)<1.5);if(near){near.t=1.2;near.x=x;near.z=z}else slides.push({x,z,r,t:1.2})};
 function relax(dt){for(const s of slides){s.t-=dt;const i0=max(1,floor(gi(s.x-s.r))),i1=min(N-2,floor(gi(s.x+s.r))),j0=max(1,floor(gi(s.z-s.r))),j1=min(N-2,floor(gi(s.z+s.r)));let moved=0;
@@ -82,20 +83,27 @@ const pitHole=()=>{let v=0;each(PIT.x,PIT.z,PIT.r,k=>v+=max(0,-H[k]),true);retur
 let pitFull=1;
 
 /* ---------- 주변 풍경 ---------- */
-const outer=[];
-{const s=new THREE.Shape([[-200,-200],[200,-200],[200,200],[-200,200]].map(p=>new THREE.Vector2(...p)));s.holes.push(new THREE.Path([[-40,-40],[-40,40],[40,40],[40,-40]].map(p=>new THREE.Vector2(...p))));
+// 울타리 밖 큰 나무. 한꺼번에 그리되, 뽑히면 그 나무만 따로 움직인다
+const outer=[],big={parts:[],at:[]},fence=[];
+// 카메라와 포크레인 사이를 가리는 나무는 비쳐 보이게 한다. 뜨고 있는 나무는 그대로 둔다
+const seeU={uEx:{value:V(0,0,0)},uKeep:{value:new THREE.Vector4(0,0,0,0)}};
+for(const m of[M.trunk,M.leaf,M.leaf2])m.onBeforeCompile=q=>{Object.assign(q.uniforms,seeU);q.fragmentShader='uniform vec3 uEx;uniform vec4 uKeep;\n'+q.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+ {float L=dot(uEx,uEx);vec3 q=-vViewPosition;if(L>9.&&distance(q,uKeep.xyz)>uKeep.w){float t=dot(q,uEx)/L;if(t<.86){float n=fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));if(smoothstep(2.4,3.8,length(q-uEx*t))<n)discard;}}}`)};
+{const s=new THREE.Shape([[-200,-200],[200,-200],[200,200],[-200,200]].map(p=>new THREE.Vector2(...p)));s.holes.push(new THREE.Path([[-100,-100],[-100,100],[100,100],[100,-100]].map(p=>new THREE.Vector2(...p))));
  const g=new THREE.ShapeGeometry(s);g.rotateX(-PI/2);mesh(g,mat('#86ab57',1),scene,0,0,0,false);
- for(const z of[-120,120]){const r=mesh(new THREE.PlaneGeometry(5,160),mat('#8b8b87',1),scene,ROAD,.02,z,false);r.rotation.x=-PI/2}
- const tr=new THREE.CylinderGeometry(.25,.35,2.4,7),lf=new THREE.IcosahedronGeometry(1.9,1),n=110,a=new THREE.InstancedMesh(tr,M.trunk,n),b=new THREE.InstancedMesh(lf,M.leaf,n),c=new THREE.InstancedMesh(lf,M.leaf2,n),o=new THREE.Object3D();
- for(let i=0;i<n;i++){let x,z;do{x=(rnd()-.5)*190;z=(rnd()-.5)*190}while(max(abs(x),abs(z))<46||abs(x-ROAD)<8);const k=.9+rnd()*.9;outer.push([x,3.6*k,z,2.3*k]);
-  o.rotation.set(0,rnd()*6,0);o.scale.setScalar(k);o.position.set(x,1.2*k,z);o.updateMatrix();a.setMatrixAt(i,o.matrix);
-  o.position.y=3.4*k;o.updateMatrix();b.setMatrixAt(i,o.matrix);o.position.set(x+.9*k,4.6*k,z+.3);o.scale.setScalar(k*.7);o.updateMatrix();c.setMatrixAt(i,o.matrix)}
- scene.add(a,b,c);
+ for(const z of[-150,150]){const r=mesh(new THREE.PlaneGeometry(5,100),mat('#8b8b87',1),scene,ROAD,.02,z,false);r.rotation.x=-PI/2}
+ const tr=new THREE.CylinderGeometry(.25,.35,2.4,7),lf=new THREE.IcosahedronGeometry(1.9,1),n=110,o=new THREE.Object3D();
+ const part=(g,m,n,x,y,z,k=[1,1,1],rx=0,rz=0)=>{const q=new THREE.InstancedMesh(g,m,n);q.castShadow=q.receiveShadow=true;q.frustumCulled=false;scene.add(q);o.position.set(x,y,z);o.rotation.set(rx,0,rz);o.scale.set(...k);o.updateMatrix();big.parts.push({q,l:o.matrix.clone()})};
+ part(tr,M.trunk,n,0,1.2,0);part(lf,M.leaf,n,0,3.4,0);part(lf,M.leaf2,n,.9,4.6,.2,[.7,.7,.7]);
+ part(new THREE.IcosahedronGeometry(1,1),mat('#5b3b25',1,0,{flatShading:true}),n,0,-.25,0,[.68,.48,.68]);
+ for(let j=0;j<5;j++){const a=j*1.257;part(new THREE.ConeGeometry(.08,.8,5),M.trunk,n,cos(a)*.5,-.55,sin(a)*.5,[1,1,1],PI-sin(a)*.6,-cos(a)*.6)}
+ for(let i=0;i<n;i++){let x,z;do{x=(rnd()-.5)*190;z=(rnd()-.5)*190}while(max(abs(x),abs(z))<46||abs(x-ROAD)<8);const k=.9+rnd()*.9,f=min(1,97/hypot(x,z));outer.push([x*f,z*f,k,rnd()*6])}
  for(let i=0;i<14;i++){const h=mesh(new THREE.SphereGeometry(1,20,10),mat(i%2?'#7ba06b':'#8fb07c',1),scene,cos(i*.449)*165,-4,sin(i*.449)*165,false);h.scale.set(38+rnd()*20,13+rnd()*16,30)}
  // 울타리
  const post=[];for(let i=-38;i<=38;i+=4)for(const[x,z]of[[i,38.5],[i,-38.5],[38.5,i],[-38.5,i]])if(!(abs(z)>38&&abs(x-ROAD)<4.5))post.push([x,z,abs(z)>38]);
  const pg=new THREE.InstancedMesh(new THREE.BoxGeometry(3.7,1,.1),M.white,post.length),ps=new THREE.InstancedMesh(new THREE.BoxGeometry(3.7,.24,.12),M.orange,post.length);
- post.forEach(([x,z,f],i)=>{o.scale.setScalar(1);o.rotation.set(0,f?0:PI/2,0);o.position.set(x,.75,z);o.updateMatrix();pg.setMatrixAt(i,o.matrix);o.position.y=.85;o.updateMatrix();ps.setMatrixAt(i,o.matrix)});pg.castShadow=true;scene.add(pg,ps);
+ const put=(p,i)=>{o.scale.setScalar(1);o.rotation.set(0,p.f?0:PI/2,0);o.position.set(p.x,.75-p.h*1.35,p.z);o.updateMatrix();pg.setMatrixAt(i,o.matrix);o.position.y+=.1;o.updateMatrix();ps.setMatrixAt(i,o.matrix);pg.instanceMatrix.needsUpdate=ps.instanceMatrix.needsUpdate=true};
+ post.forEach(([x,z,f],i)=>{fence.push({x,z,f,h:0,put});put(fence[i],i)});pg.castShadow=true;pg.frustumCulled=ps.frustumCulled=false;scene.add(pg,ps);
  // 현장 사무실
  const f=grp(scene,24,0,20);rbox(3,3,8,M.white,f,0,1.6,0);box(.1,1,2,M.glass,f,-1.52,1.9,1.6);box(.1,2.1,1,M.truck,f,-1.52,1.2,-2);rbox(3.3,.2,8.3,M.steel,f,0,3.2,0);
  // 자재
@@ -170,16 +178,29 @@ const cargo=(()=>{const g=new THREE.SphereGeometry(1,28,10,0,PI*2,0,PI/2),p=g.at
 const inBed=p=>abs(p.x-truck.position.x)<1.75&&abs(p.z-(truck.position.z-1.1))<3&&tk.state=='wait';
 function stepTruck(dt){const g=truck.position;
  if(tk.state=='wait'){if(tk.load>=CAP-.06&&!auto.length){where(pocket,v1);if(hypot(v1.x-g.x,v1.z-g.z+1.1)>3.2){tk.t+=dt;if(tk.t>1.2){tk.state='go';tk.t=0;sfx('brake');if(job=='truck')finish()}}}}
- else{const goal=tk.state=='go'?75:TZ,left=goal-g.z;tk.blocked=abs(ex.x-g.x)<4.2&&ex.z>g.z&&ex.z-g.z<9.5;
-  const vmax=tk.blocked?0:min(8,max(.4,left*.7));tk.v+=clamp(vmax-tk.v,-9*dt,2.5*dt);tk.v=max(0,tk.v);g.z+=tk.v*dt;wheels.forEach(w=>w.rotation.x+=tk.v*dt/.62);
-  if(tk.state=='go'&&g.z>=74){g.z=-75;tk.state='back';tk.load=0}else if(tk.state=='back'&&left<.05){g.z=TZ;tk.state='wait';sfx('brake');tk.v=0;tk.blocked=false}}
+ else{const goal=tk.state=='go'?165:TZ,left=goal-g.z;tk.blocked=abs(ex.x-g.x)<4.2&&ex.z>g.z&&ex.z-g.z<9.5;
+  const vmax=tk.blocked?0:min(abs(g.z)>38?16:8,max(.4,left*.7));tk.v+=clamp(vmax-tk.v,-9*dt,2.5*dt);tk.v=max(0,tk.v);g.z+=tk.v*dt;wheels.forEach(w=>w.rotation.x+=tk.v*dt/.62);
+  if(tk.state=='go'&&g.z>=140){g.z=-140;tk.state='back';tk.load=0}else if(tk.state=='back'&&left<.05){g.z=TZ;tk.state='wait';sfx('brake');tk.v=0;tk.blocked=false}}
  const f=height(g.x,g.z+2.9),b=height(g.x,g.z-1.8);g.y=lerp(g.y,(f+b)/2,min(1,dt*6));truck.rotation.x=lerp(truck.rotation.x,-atan2(f-b,4.7),min(1,dt*6));
  const k=tk.load/CAP;cargo.visible=k>.01;cargo.scale.set(1.3,.3+k*1.45,2.6)}
+
+// 포크레인이 다가가면 울타리가 내려가고, 지나가면 다시 올라온다
+function stepFence(dt){where(pocket,v1);const bx=v1.x,bz=v1.z;fence.forEach((p,i)=>{const t=min(hypot(p.x-ex.x,p.z-ex.z)-6.2,hypot(p.x-bx,p.z-bz)-3.6)<0?1:0;if(p.h!=t){p.h=t?min(1,p.h+dt*1.6):max(0,p.h-dt*.9);p.put(p,i)}})}
+// 지나갈 수 없는 것: 트럭, 현장 사무실, 파이프 더미 [x, z, 반너비, 반길이]
+const walls=()=>[[truck.position.x,truck.position.z,3.3,6.3],[24,20,3.6,6.1],[26.4,-12,3.6,4.5]];
+const bump=(o,x,z)=>max(abs(x-o[0])-o[2],abs(z-o[1])-o[3]);
+function crosses([ox,oz,w,l],ax,az,bx,bz){let a=0,b=1;for(const[p,d,o,h]of[[ax,bx-ax,ox,w],[az,bz-az,oz,l]]){if(abs(d)<1e-6){if(abs(p-o)>=h)return false;continue}const u=(o-h-p)/d,v=(o+h-p)/d;a=max(a,min(u,v));b=min(b,max(u,v))}return a<b}
+// 가는 길을 막고 있으면 모퉁이로 돌아간다
+function detour(x,z){for(const o of walls().sort((a,b)=>bump(a,ex.x,ex.z)-bump(b,ex.x,ex.z))){const w=[o[0],o[1],o[2]+.6,o[3]+.6],near=bump(w,ex.x,ex.z);if(bump(o,x,z)<=0||!crosses(near<0?o:w,ex.x,ex.z,x,z))continue;
+  // 벽에 바짝 붙어 있으면 먼저 벽에서 떨어진다
+  if(near<0){const dx=ex.x-o[0],dz=ex.z-o[1];return abs(dx)-o[2]>abs(dz)-o[3]?{x:ex.x+sign(dx)*3,z:ex.z}:{x:ex.x,z:ex.z+sign(dz)*3}}
+  let best=null;for(const i of[-1,1])for(const j of[-1,1]){const cx=o[0]+i*(o[2]+1.4),cz=o[1]+j*(o[3]+1.4),a=hypot(cx-ex.x,cz-ex.z);if(a<.7||crosses(w,ex.x,ex.z,cx,cz))continue;const s=a+hypot(cx-x,cz-z)+(crosses(w,cx,cz,x,z)?4:0);if(!best||s<best.s)best={s,x:cx,z:cz}}
+  if(best)return best}return null}
 
 /* ---------- 바위 ---------- */
 const rocks=[];{for(let i=0;i<5;i++){const g=new THREE.IcosahedronGeometry(.58,1),p=g.attributes.position;for(let j=0;j<p.count;j++){const h=1+.16*sin(p.getX(j)*7+i)*cos(p.getY(j)*6+i*2)+.08*sin(p.getZ(j)*11);p.setXYZ(j,p.getX(j)*h*1.08,p.getY(j)*h*.85,p.getZ(j)*h)}g.computeVertexNormals();rocks.push({m:mesh(g,M.rock,scene),state:'ground',vy:0})}}
 const ROCKPOS=[[-3,-13],[-7,-10.5],[1,-18],[-2,-24],[-21,-10]];
-rocks.forEach((r,i)=>Object.assign(r,{i,k:1}));
+rocks.forEach((r,i)=>Object.assign(r,{home:ROCKPOS[i],k:1}));
 // 나무: 뿌리 뭉치는 땅속에 묻혀 있다가 퍼올리면 보인다. rocks 목록에 함께 넣어 똑같이 뜨고 놓는다
 const TREEPOS=[[-25,-5],[-31,-6],[-28,1],[-33,3],[-24,4],[-26.5,21],[-5,24],[-8,7]];
 {const apple=mat('#d8402c',.5),root=mat('#5b3b25',1,0,{flatShading:true}),ball=new THREE.IcosahedronGeometry(1,1);
@@ -187,12 +208,15 @@ const TREEPOS=[[-25,-5],[-31,-6],[-28,1],[-33,3],[-24,4],[-26.5,21],[-5,24],[-8,
   for(const[x,y,z,q,m]of[[0,2.25,0,.95,M.leaf],[.5,2.75,.25,.66,M.leaf2],[-.42,2.7,-.3,.7,M.leaf2]])mesh(ball,m,g,x,y,z).scale.setScalar(q);
   for(let j=0;j<7;j++){const a=j*2.4+i,h=-.5+j*.17,c=sqrtc(h);mesh(new THREE.SphereGeometry(.1,10,8),apple,g,cos(a)*c*.97,2.25+h*.95,sin(a)*c*.97)}
   const b=mesh(ball,root,g,0,-.22,0);b.scale.set(.55,.42,.55);for(let j=0;j<6;j++){const a=j*1.05,o=mesh(new THREE.ConeGeometry(.055,.6,5),M.trunk,g,cos(a)*.42,-.5,sin(a)*.42);o.rotation.set(PI-sin(a)*.6,0,-cos(a)*.6)}
-  g.scale.setScalar(k);rocks.push({m:g,tree:true,i,state:'ground',vy:0,k:1,lx:0,lz:0})})}
+  g.scale.setScalar(k);rocks.push({m:g,tree:true,home:TREEPOS[i],sc:k,top:3.6*k,state:'ground',vy:0,k:1,lx:0,lz:0})})}
+outer.forEach(([x,z,k,a],n)=>{const g=grp(scene);g.scale.setScalar(k);rocks.push({m:g,tree:true,big:true,n,turn:new THREE.Quaternion().setFromAxisAngle(UP,a),home:[x,z],sc:k,top:6.4*k,state:'ground',vy:0,k:1,lx:0,lz:0,dirty:true})});
+const bigM=new THREE.Matrix4(),bigQ=new THREE.Quaternion();
+function drawBig(r){bigQ.copy(r.m.quaternion).multiply(r.turn);r.at??=new THREE.Matrix4();r.at.compose(r.m.position,bigQ,r.m.scale);for(const p of big.parts){p.q.setMatrixAt(r.n,bigM.multiplyMatrices(r.at,p.l));p.q.instanceMatrix.needsUpdate=true}r.dirty=false}
 function sqrtc(h){return Math.sqrt(max(0,1-h*h))}
 {const f=['#f2c230','#e8628a','#f4f1e8'].map(c=>mat(c,.7));for(let i=0;i<30;i++){const a=i/30*PI*2,q=GARDEN.r+.35+(i%3)*.28,x=GARDEN.x+cos(a)*q,z=GARDEN.z+sin(a)*q;cyl(.02,.3,M.leaf,scene,x,.15,z,'y',5);mesh(new THREE.SphereGeometry(.1,8,6),f[i%3],scene,x,.33,z)}}
 const baseY=r=>r.tree?0:.4,mine=r=>!!r.tree==(job=='tree'),area=()=>job=='tree'?GARDEN:ZONE,moving=()=>job=='rock'||job=='tree';
-const putBack=(r,p)=>{const[x,z]=p||(r.tree?TREEPOS:ROCKPOS)[r.i];r.state='ground';r.k=1;r.m.position.set(x,height(x,z)+baseY(r),z)};
-const setItems=tree=>rocks.forEach(r=>{if(!!r.tree==tree&&r.state!='held')putBack(r)});
+const putBack=(r,p)=>{const[x,z]=p||r.home;r.state='ground';r.dirty=true;r.k=1;r.m.position.set(x,height(x,z)+baseY(r),z)};
+const setItems=(tree,all)=>rocks.forEach(r=>{if(!!r.tree==tree&&r.state!='held'&&(all||!r.big||inZone(r)))putBack(r)});
 const inZone=r=>{const q=r.tree?GARDEN:ZONE;return r.state=='ground'&&hypot(r.m.position.x-q.x,r.m.position.z-q.z)<q.r};
 const done=()=>rocks.filter(r=>mine(r)&&inZone(r)).length;
 const axis=V(1,0,0);
@@ -205,12 +229,12 @@ function stepRocks(dt){for(const r of rocks){const p=r.m.position;let lx=0,lz=0;
   if(r.tree){let f=clamp((3.4-d)/1.4,0,1)*1.35,ux=dx/d,uz=dz/d;if(r===digging1){f=.5;}lx=ux*f;lz=uz*f}
   else if(d<2.3){p.x+=dx/d*(2.3-d);p.z+=dz/d*(2.3-d)}
   const tx=p.x-truck.position.x;if(abs(tx)<2.1&&abs(p.z-truck.position.z)<5)p.x=truck.position.x+(tx<0?-2.1:2.1);
-  p.x=clamp(p.x,-36,36);p.z=clamp(p.z,-36,36);
-  if(!ex.held&&!auto.length&&(r.tree||ex.fill<.35)&&R()>98*D2R&&R()<200*D2R){where(pocket,v1);if(v1.distanceTo(p)<(r.tree?1.05:.95))grab(r)}}
- if(r.tree){const q=min(1,dt*5);r.lx=lerp(r.lx,lx,q);r.lz=lerp(r.lz,lz,q);const l=hypot(r.lx,r.lz);if(l>.001)r.m.quaternion.setFromAxisAngle(axis.set(r.lz/l,0,-r.lx/l),l);else r.m.quaternion.identity()}}}
+  {const q=hypot(p.x,p.z);if(q>98){p.x*=98/q;p.z*=98/q}}
+  if(!ex.held&&!auto.length&&(r.tree||ex.fill<.35)&&R()>98*D2R&&R()<200*D2R){where(pocket,v1);if(v1.distanceTo(p)<(r.big?1.4:r.tree?1.05:.95))grab(r)}}
+ if(r.tree){const q=min(1,dt*5);r.lx=lerp(r.lx,lx,q);r.lz=lerp(r.lz,lz,q);const l=hypot(r.lx,r.lz);if(l>.001)r.m.quaternion.setFromAxisAngle(axis.set(r.lz/l,0,-r.lx/l),l);else r.m.quaternion.identity();if(r.big&&(r.dirty||r.state!='ground'||l>.001)){r.dirty=l>.001||r.state!='ground';drawBig(r)}}}}
 let digging1=null,deep=false;   // 지금 뿌리를 파고 있는 나무
 function grab(r){const p=r.m.position;r.state='held';r.k=0;ex.held=r;ex.fill=0;sfx('thud');
- if(r.tree){sfx('leaf');each(p.x,p.z,1.2,(k,d)=>{H[k]=max(FLOOR,H[k]-.5*smooth(clamp((1.2-d)/.7,0,1)));W[k]=1});touchSoil(p.x,p.z,3);spill(p.x,p.y+.4,p.z,26,.6)}}
+ if(r.tree){sfx('leaf');const q=r.big?1.7:1.2;each(p.x,p.z,q,(k,d)=>{H[k]=max(FLOOR,H[k]-(r.big?.75:.5)*smooth(clamp((q-d)/.8,0,1)));W[k]=1});touchSoil(p.x,p.z,3);spill(p.x,p.y+.4,p.z,r.big?45:26,r.big?.9:.6)}}
 
 /* ---------- 흙가루 ---------- */
 const DN=160,dust=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.11,0),M.soil,DN),dp=Array.from({length:DN},()=>({on:false,p:V(0,-9,0),v:V(0,0,0),s:1}));dust.frustumCulled=false;dust.castShadow=true;scene.add(dust);let dq=0;
@@ -292,7 +316,7 @@ const near=(p,a=4,b=8.4)=>p.d>=a&&p.d<=b;
 const bedPos=()=>polar(truck.position.x,truck.position.z-1.1);
 const swingTo=up=>step(()=>({...CARRY(),up}),0);
 function findSoil(){let best=null;const wide=job=='truck'||job=='pit';
- for(let o=0;o<=(wide?180:40);o+=10)for(const g of o?[-1,1]:[1])for(let r=5.4;r<=7.8;r+=.4){const up=wrap(ex.up+o*g*D2R),[x,z]=at(r,up);if(max(abs(x),abs(z))>36||abs(x-truck.position.x)<3.2&&abs(z-truck.position.z)<6)continue;if(job=='pit'&&hypot(x-PIT.x,z-PIT.z)<PIT.r+1.6)continue;
+ for(let o=0;o<=(wide?180:40);o+=10)for(const g of o?[-1,1]:[1])for(let r=5.4;r<=7.8;r+=.4){const up=wrap(ex.up+o*g*D2R),[x,z]=at(r,up);if(hypot(x,z)>98||walls().some(o=>bump(o,x,z)<-.1))continue;if(job=='pit'&&hypot(x-PIT.x,z-PIT.z)<PIT.r+1.6)continue;
   const h=height(x,z)-ex.y,sc=min(h,2)-o*.012-abs(r-6.6)*.08;if(!best||sc>best.sc)best={r,up,h,sc}}return best}
 function autoDig(){const t=findSoil();if(!t)return;digYaw=ex.up=wrap(ex.up);digYaw=t.up;const{r,up,h}=t,k=x=>x*D2R,top=max(h,0);busyName='파는 중';
  auto=[step(()=>({...reach(r+.7,top+.7,k(78)),up}),0),step(()=>({...reach(r+.6,h-.45,k(84)),up}),.9),step(()=>({...reach(r-.9,h-.6,k(118)),up}),1.5),step(()=>({...reach(r-1.5,h+.3,k(172)),up}),1.1,()=>{if(ex.fill>.12&&!ex.held)ex.fill=1}),swingTo(up)]}
@@ -311,11 +335,12 @@ const inPit=r=>r.state=='ground'&&hypot(r.m.position.x-PIT.x,r.m.position.z-PIT.
 function fetchRock(){const r=wish,p=polar(r.m.position.x,r.m.position.z);if(r.state=='fall')return;if(r.state=='held'){wish=null;return}
  if(ex.held||ex.fill>.25){const t=choose();if(t.go)t.go();else autoDump({d:6.4,up:ex.up},1.5,'붓는 중');return}
  if(near(p,4.3,7.5)){wish=null;autoRock(r)}else setOff({x:r.m.position.x,z:r.m.position.z,rock:r,to:r.tree?'나무로':'바위로'})}
-let note=null;
 function pickRock(px,py){let b=null;const hit=(x,y,z,rad)=>{v2.set(x,y,z).project(camera);if(v2.z>1)return 9;const size=innerHeight/(2*Math.tan(camera.fov*D2R/2)*hypot(camera.position.x-x,camera.position.y-y,camera.position.z-z))*rad;return hypot((v2.x+1)/2*innerWidth-px,(1-v2.y)/2*innerHeight-py)/max(rad<1?36:30,size*1.25)};
- for(const r of rocks){if(r.state!='ground')continue;const{x,y,z}=r.m.position,d=r.tree?min(hit(x,y+2.3,z,1.15),hit(x,y+.8,z,.6)):hit(x,y,z,.75);if(d<1&&(!b||d<b.d))b={d,r}}
- if(!b){if(outer.some(([x,y,z,q])=>hit(x,y,z,q)<.8)){note={s:'울타리 안에 있는 사과나무를 눌러 주세요.',t:performance.now()};sfx('tap')}return false}
- cancel();trip=null;note=null;wish=b.r;sfx('tap');return true}
+ for(const r of rocks){if(r.state!='ground')continue;const{x,y,z}=r.m.position,k=r.sc,q=r.big?min(hit(x,y+3.7*k,z,2.2*k),hit(x,y+1.2*k,z,.7*k)):r.tree?min(hit(x,y+2.3,z,1.15),hit(x,y+.8,z,.6)):hit(x,y,z,.75);
+  // 겹쳐 보이면 앞에 있는 것을 고른다
+  if(q<1){const d=(q<.8?0:1e4)+camera.position.distanceTo(r.m.position);if(!b||d<b.d)b={d,r}}}
+ if(!b)return false;
+ cancel();trip=null;wish=b.r;sfx('tap');return true}
 function decide(){
  if(trip||wish&&!auto.length)return{name:'가는 중'};
  if(finished&&!auto.length)return{name:'다음 작업',go:()=>start(JOBS[job].next,false)};
@@ -325,9 +350,9 @@ function pilot(dt){const p=trip,d=hypot(p.x-ex.x,p.z-ex.z);p.t+=dt;
  if(p.rock){p.x=p.rock.m.position.x;p.z=p.rock.m.position.z}
  if(p.spot?d<.5||p.turning:p.rock?near(polar(p.x,p.z),4.4,7.3):!goal(choose())){if(!p.spot){trip=null;return[0,0]}p.turning=true;const e=wrap(JOBS[job].spot[2]-ex.yaw);if(abs(e)<.05){trip=null;return[0,0]}return[0,clamp(e*2.5,-1,1)]}
  if(p.t>p.max){ // 무언가에 걸려 오래 걸리면 바로 옮겨 준다
-  if(p.spot)[ex.x,ex.z,ex.yaw]=JOBS[job].spot;else{const a=atan2(-4-p.x,-4-p.z);ex.x=min(4.5,p.x+sin(a)*6.4);ex.z=p.z+cos(a)*6.4;ex.yaw=atan2(p.x-ex.x,p.z-ex.z)}ex.up=ex.v=ex.turn=0;cancel();trip=null;return[0,0]}
+  if(p.spot)[ex.x,ex.z,ex.yaw]=JOBS[job].spot;else if(hypot(p.x,p.z)>40){const a=atan2(ex.x-p.x,ex.z-p.z);ex.x=p.x+sin(a)*6.4;ex.z=p.z+cos(a)*6.4;ex.yaw=a+PI}else{const a=atan2(-4-p.x,-4-p.z);ex.x=min(4.5,p.x+sin(a)*6.4);ex.z=p.z+cos(a)*6.4;ex.yaw=atan2(p.x-ex.x,p.z-ex.z)}ex.up=ex.v=ex.turn=0;cancel();trip=null;return[0,0]}
  if(!p.spot&&!p.pile&&d<4.6)return[-.7,0];
- const e=wrap(atan2(p.x-ex.x,p.z-ex.z)-ex.yaw);return[abs(e)<.5?clamp(d*.8,.25,1):0,clamp(e*2.5,-1,1)]}
+ const w=detour(p.x,p.z)||p,e=wrap(atan2(w.x-ex.x,w.z-ex.z)-ex.yaw);return[abs(e)<.5?clamp((w==p?d:9)*.8,.25,1):0,clamp(e*2.5,-1,1)]}
 function choose(){
  if(auto.length&&!trip)return{name:busyName};
  if(ex.held){const T=ex.held.tree,q=area(),m=moving()&&mine(ex.held),ing=T?'나무 심는 중':'바위 놓는 중',front=()=>autoDump({d:6.4,up:ex.up},.9,ing);
@@ -376,9 +401,10 @@ function stepMachine(dt){let drive=ax('KeyW','KeyS'),turn=ax('KeyA','KeyD');cons
  if(trip)[drive,turn]=pilot(dt);
  // 계속 운전하면 몸통을 천천히 바퀴 방향으로 맞춰, 보이는 앞쪽으로 가게 한다
  driveT=drive&&!sw&&!lv.some(Boolean)&&!auto.length?driveT+dt:0;if(driveT>.4){ex.up=wrap(ex.up);ex.up-=clamp(ex.up,-.9*dt,.9*dt)}
- const k=1-Math.exp(-dt*6);ex.v=lerp(ex.v,drive*3.2*sp,k);ex.turn=lerp(ex.turn,turn*.75*sp,k);if(abs(ex.v)<.01)ex.v=0;if(abs(ex.turn)<.004)ex.turn=0;
- ex.yaw+=ex.turn*dt;const nx=clamp(ex.x+sin(ex.yaw)*ex.v*dt,-35,35),nz=clamp(ex.z+cos(ex.yaw)*ex.v*dt,-35,35),T=truck.position;
- const hit=(x,z)=>max(abs(x-T.x)-3.3,abs(z-T.z)-6.3);if(hit(nx,nz)>0||hit(nx,nz)>=hit(ex.x,ex.z)){ex.x=nx;ex.z=nz}else ex.v=0;
+ const k=1-Math.exp(-dt*6);ex.v=lerp(ex.v,drive*3.2*sp*(trip&&hypot(trip.x-ex.x,trip.z-ex.z)>13?1.8:1),k);ex.turn=lerp(ex.turn,turn*.75*sp,k);if(abs(ex.v)<.01)ex.v=0;if(abs(ex.turn)<.004)ex.turn=0;
+ ex.yaw+=ex.turn*dt;let nx=ex.x+sin(ex.yaw)*ex.v*dt,nz=ex.z+cos(ex.yaw)*ex.v*dt;const far=hypot(nx,nz);if(far>95){nx*=95/far;nz*=95/far}
+ const free=(x,z)=>walls().every(o=>bump(o,x,z)>0||bump(o,x,z)>=bump(o,ex.x,ex.z));
+ if(free(nx,nz)){ex.x=nx;ex.z=nz}else if(free(nx,ex.z)&&abs(nx-ex.x)>.002)ex.x=nx;else if(free(ex.x,nz)&&abs(nz-ex.z)>.002)ex.z=nz;else ex.v=0;
  ex.travel[0]+=(ex.v+ex.turn*1.15)*dt;ex.travel[1]+=(ex.v-ex.turn*1.15)*dt;
  // 땅 기울기 따라가기
  const s=sin(ex.yaw),c=cos(ex.yaw),h=(f,l)=>height(ex.x+s*f+c*l,ex.z+c*f-s*l),fl=h(1.6,1.1),fr=h(1.6,-1.1),bl=h(-1.6,1.1),br=h(-1.6,-1.1),q=min(1,dt*5);
@@ -393,7 +419,7 @@ function stepMachine(dt){let drive=ax('KeyW','KeyS'),turn=ax('KeyA','KeyD');cons
  return armMove>.05||abs(ex.v)>.1||abs(ex.turn)>.05}
 function soilWork(dt){const o=over(),r=R(),x=v1.x,y=v1.y,z=v1.z;
  if(o<.04&&(!noDig||deep)&&!ex.held&&armMove>.05)digging=max(digging,min(1,.45+armMove));
- if(o<-.02&&!noDig&&!ex.held&&ex.fill<1&&max(abs(x),abs(z))<37){let vol=0;each(x,z,.95,(k,d)=>{const t=max(FLOOR,y+d*d*.35),m=min(max(0,H[k]-t),dt*5);H[k]-=m;vol+=m;if(m>0)W[k]=min(1,W[k]+.5)});
+ if(o<-.02&&!noDig&&!ex.held&&ex.fill<1&&hypot(x,z)<99){let vol=0;each(x,z,.95,(k,d)=>{const t=max(FLOOR,y+d*d*.35),m=min(max(0,H[k]-t),dt*5);H[k]-=m;vol+=m;if(m>0)W[k]=min(1,W[k]+.5)});
   if(vol>0){ex.fill=min(1,ex.fill+vol*C*C/1.15);if(Math.random()<.4)spill(x,y+.5,z,1,.5);touchSoil(x,z,3)}}
  if(ex.fill>0&&r<76*D2R&&o>.25){const m=min(ex.fill,dt*1.5);ex.fill-=m;if(ex.fill<.02)ex.fill=0;where(pocket,v2);spill(v2.x,v2.y,v2.z,3,.45);pouring=1;if(inBed(v2)&&v2.y>1.6){tk.load=min(CAP+.5,tk.load+m)}else addSoil(v2.x,v2.z,m*1.8)}}
 
@@ -420,6 +446,8 @@ function stepCam(dt,moving){const w=innerWidth,h=innerHeight,tall=w<h;
  {const k=1-Math.exp(-dt*22);cam.off=lerp(cam.off,cam.offT,k);cam.pitch=lerp(cam.pitch,cam.pitT,k)}
  // 직접 돌려 보는 동안과 그 직후에는 몸통을 따라 돌지 않는다
  cam.free=cam.held?0:cam.free+dt;cam.yaw=cam.snap?y:cam.yaw+wrap(y-cam.yaw)*min(1,dt*1.8*smooth(clamp((cam.free-1)/1.5,0,1)));
+ // 알아서 가는 동안에는 가는 쪽이 보이게 시선이 천천히 돌아온다
+ if(trip&&!cam.held)cam.offT-=wrap(cam.offT)*min(1,dt*1.8*smooth(clamp((cam.free-1)/1.5,0,1)));
  if(cam.i==1){const yy=y+cam.off-.12,p=pit+cam.pitch;where(cab,v1);camera.position.set(v1.x+sin(y)*.15,v1.y+1.45,v1.z+cos(y)*.15);camera.lookAt(camera.position.x+sin(yy)*cos(p),camera.position.y-sin(p),camera.position.z+cos(yy)*cos(p));camera.fov=68}
  else{const t=cam.yaw+off+cam.off,q=pit+cam.pitch,p=.09+.12*Math.log1p(Math.exp((q-.09)/.12)),d=dist*cam.zoom*(tall?1.3:1),k=3*max(0,cos(cam.off));
   v2.set(ex.x+sin(cam.yaw)*k,ex.y+1.6,ex.z+cos(cam.yaw)*k);if(cam.snap)cam.look.copy(v2);else cam.look.lerp(v2,min(1,dt*6));
@@ -433,14 +461,13 @@ const fit=()=>{gl.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth
 /* ---------- 안내 ---------- */
 let lastHud='',hudT=0;
 function goal(t){if(finished||job=='free'||auto.length&&!trip)return null;const s=JOBS[job].spot;
- if(moving()){const T=job=='tree',q=area();if(ex.held)return t.far?{x:q.x,z:q.z,to:T?'꽃밭으로':'동그라미로'}:null;if(ex.fill>.25||t.name==(T?'나무 뜨기':'바위 들기'))return null;let b=null;for(const r of rocks)if(r.state=='ground'&&mine(r)&&!inZone(r)){const d=polar(r.m.position.x,r.m.position.z).d;if(!b||d<b.d)b={d,x:r.m.position.x,z:r.m.position.z}}
+ if(moving()){const T=job=='tree',q=area();if(ex.held)return t.far?{x:q.x,z:q.z,to:T?'꽃밭으로':'동그라미로'}:null;if(ex.fill>.25||t.name==(T?'나무 뜨기':'바위 들기'))return null;let b=null;for(const r of rocks)if(r.state=='ground'&&mine(r)&&!inZone(r)){const d=polar(r.m.position.x,r.m.position.z).d;if(r.big)continue;if(!b||d<b.d)b={d,r,x:r.m.position.x,z:r.m.position.z}}
   return b&&{...b,to:T?'나무로':'바위로'}}
  if(ex.held&&job!='pit')return null;
  const need=trip&&trip.spot||(job=='truck'?!near(polar(ROAD,TZ-1.1)):!lowPit());const f=need?null:findSoil();
  if(need||(ex.fill<=.25&&!ex.held&&(!f||f.h<-.3))){if(!need){const p=job=='truck'?PILE_A:PILE_B;return{x:p.x,z:p.z,pile:true,to:'흙더미로'}}return{x:s[0],z:s[1],spot:true,to:job=='truck'?'트럭으로':'구덩이로'}}return null}
 function hud(){const t=decide(),g=trip||t.g||null;let say='';
- if(note&&performance.now()-note.t<4000)say=note.s;
- else if(tk.blocked)say='트럭 앞이 막혔어요. 포크레인을 옆으로 옮겨 주세요.';
+ if(tk.blocked)say='트럭 앞이 막혔어요. 포크레인을 옆으로 옮겨 주세요.';
  else if(finished||auto.length||trip)say='';else if(g)say=`노란 버튼을 누르면 ${g.to} 가요.`;else if(t.wait)say='트럭이 돌아오고 있어요. 잠깐 기다려요.';
  else if(job=='free')say='';else say=`노란 버튼을 누르면 ${{'파기':'흙을 파요','트럭에 붓기':'트럭에 흙을 부어요','구덩이에 붓기':'구덩이에 흙을 부어요','구덩이에 넣기':'구덩이에 바위를 넣어요','구덩이에 심기':'구덩이에 나무를 심어요','나무 뜨기':'나무를 뿌리째 퍼올려요','나무 심기':'나무를 심어요','바위 들기':'바위를 들어요','바위 놓기':'동그라미 안에 바위를 놓아요','붓기':'흙을 부어요'}[t.name]}.`+(job=='pit'&&t.name=='파기'?' 바위나 나무를 눌러도 돼요.':'');
  const n=progress();{const u=job=='pit'?5:1;if(floor(n*u+.01)>floor(count*u+.01)&&!finished)sfx('count')}count=n;
@@ -448,7 +475,7 @@ function hud(){const t=decide(),g=trip||t.g||null;let say='';
  const key=[t.name,!!t.go,say,n,job].join();if(key!=lastHud){lastHud=key;$('actname').textContent=t.name;$('act').setAttribute('aria-disabled',!t.go);$('hint').textContent=say;$('hint').hidden=!say||!playing;$('hint').classList.toggle('up',!$('done').hidden);
   document.querySelectorAll('#dots i').forEach((e,i)=>e.classList.toggle('ok',i<n));$('bar').firstChild.style.width=n*100+'%'}
  pin.visible=guide.visible=!!g&&playing;spotRing.visible=!!(g&&g.spot)&&playing;zoneRing.visible=moving()&&playing;zoneRing.position.set(area().x,.06,area().z);
- if(g){spotRing.position.set(g.x,.07,g.z);pin.position.set(g.x,height(g.x,g.z)+(g.spot?2.6:g.pile?3:2.4),g.z);const d=atan2(g.x-ex.x,g.z-ex.z);guide.position.set(ex.x+sin(d)*3.6,ex.y+.35,ex.z+cos(d)*3.6);guide.rotation.y=d;guide.visible=hypot(g.x-ex.x,g.z-ex.z)>5}}
+ if(g){spotRing.position.set(g.x,.07,g.z);pin.position.set(g.x,height(g.x,g.z)+(g.spot?2.6:g.pile?3:max(2.4,((g.rock||g.r||{}).top||0)+1.2)),g.z);const d=atan2(g.x-ex.x,g.z-ex.z);guide.position.set(ex.x+sin(d)*3.6,ex.y+.35,ex.z+cos(d)*3.6);guide.rotation.y=d;guide.visible=hypot(g.x-ex.x,g.z-ex.z)>5}}
 function ui(){$('start').hidden=playing;for(const i of['job','top','drive','right'])$(i).hidden=!playing;$('shade').hidden=$('menu').hidden=!paused;$('levers').hidden=!opt.levers;$('lev').setAttribute('aria-pressed',opt.levers);
  const L=opt.levers?'팔 레버 숨기기':'팔 레버 보이기';$('lev').title=L;$('lev').ariaLabel=L;const m=opt.mute?'소리 켜기':'소리 끄기';$('mute').title=m;$('mute').ariaLabel=m;$('mute').firstElementChild.innerHTML=icon(opt.mute?'volume_off':'volume_up');
  $('slow').setAttribute('aria-checked',opt.slow);$('norm').setAttribute('aria-checked',!opt.slow);$('eng').value=opt.eng;$('fx').value=opt.fx;
@@ -465,16 +492,18 @@ click('home',()=>{place();pause(false)});click('jobsBtn',()=>{release();playing=
 click('again',()=>start(job,false));click('go',()=>start(JOBS[job].next,false));
 
 /* ---------- 시작 ---------- */
-makePile(PILE_A);makePile(PILE_B);makePit();pitFull=pitHole();setItems(false);setItems(true);refresh(0,N-1,0,N-1);
+makePile(PILE_A);makePile(PILE_B);makePit();pitFull=pitHole();setItems(false,true);setItems(true,true);refresh(0,N-1,0,N-1);
 function tick(dt){let busy=false;if(!paused){if(playing)busy=stepMachine(dt);else{ex.y=0;root.position.set(ex.x,0,ex.z);root.rotation.y=ex.yaw;chassis.rotation.set(0,0,0);pose()}
-  stepTruck(dt);stepRocks(dt);relax(dt);stepDust(dt)}
+  stepTruck(dt);stepRocks(dt);stepFence(dt);relax(dt);stepDust(dt)}
  scene.updateMatrixWorld();drawRams();drawPads();if((hudT+=dt)>.12&&playing&&!paused){hudT=0;hud()}
  {const r=wish||(trip&&trip.rock);pickRing.visible=!!r&&playing;if(r)pickRing.position.set(r.m.position.x,r.m.position.y+(r.tree?.1:-.3),r.m.position.z)}
  if(!playing)pin.visible=guide.visible=spotRing.visible=zoneRing.visible=false;
  stepCam(dt,busy);pin.rotation.set(0,0,PI);pin.lookAt(camera.position.x,pin.position.y,camera.position.z);pin.rotateZ(PI);
+ camera.updateMatrixWorld();{const r=ex.held||digging1||wish||(trip&&trip.rock),K=seeU.uKeep.value;if(cam.i==1&&playing)seeU.uEx.value.set(0,0,0);else seeU.uEx.value.set(ex.x,ex.y+1.8,ex.z).applyMatrix4(camera.matrixWorldInverse);
+  if(r&&r.tree){v1.set(0,r.big?3.2:1.8,0).applyQuaternion(r.m.quaternion).multiplyScalar(r.sc).add(r.m.position).applyMatrix4(camera.matrixWorldInverse);K.set(v1.x,v1.y,v1.z,(r.big?4:2.4)*r.sc)}else K.w=0}
  sky.position.copy(camera.position);sun.target.position.set(ex.x,0,ex.z);sun.position.set(ex.x-18,34,ex.z-6);stepSound(busy)}
 let last=0;function loop(t){requestAnimationFrame(loop);const dt=min(.05,(t-last)/1000||.016);last=t;tick(dt);gl.render(scene,camera)}
 fit();place();ui();requestAnimationFrame(loop);
 // 점검용: 화면 없이 시간을 빨리 돌린다
-window.__game={ex,tk,rocks,keys:down,act,decide,progress,start,run(s){for(let i=0;i<s*60;i++)tick(1/60);gl.render(scene,camera)},get job(){return job},get finished(){return finished},auto:()=>auto.length||(trip||wish?1:0),cam,camera,get wish(){return wish},inPit,get sound(){return{ac,out}},height};
+window.__game={pick(r){cancel();trip=null;wish=r},gl,fence,truck,ex,tk,rocks,keys:down,act,decide,progress,start,run(s){for(let i=0;i<s*60;i++)tick(1/60);gl.render(scene,camera)},get job(){return job},get finished(){return finished},auto:()=>auto.length||(trip||wish?1:0),cam,camera,get wish(){return wish},inPit,get sound(){return{ac,out}},height};
 }
