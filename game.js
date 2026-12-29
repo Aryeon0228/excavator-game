@@ -248,6 +248,7 @@ function duck(color,num){const g=grp(scene),m=mat(color,.38);m.side=THREE.Double
  const w=new THREE.Mesh(new THREE.RingGeometry(.86,1,40).rotateX(-PI/2),new THREE.MeshBasicMaterial({color:'#fff',transparent:true,depthWrite:false}));w.visible=false;scene.add(w);
  return{m:g,duck:true,wake:w,yaw:0,w:0,sc:1,top:1,state:'ground',vy:0,k:1}}
 // 받침, 접시, 가운데 분수
+const LEAF=-1.2;let leaf,press=0,gush=0,leafN=0;
 const topper=(()=>{for(const[i,m]of[[0,PM.red],[1,PM.white],[2,PM.red]])lathe([[4.75-i*.16,i*.34-.06*!i],[4.59-i*.16,i*.34+.34]],m,pool);
  lathe([[4.1,1],[4.7,1.06],[5.08,1.3],[5.2,1.5],[5.17,1.57],[5.08,1.6],[4.99,1.57],[4.86,1.35],[4.6,1.04],[4.3,.93],[0,.9]],PM.rim,pool,96);
  for(const s of[-1,1]){egg(PM.green,pool,-4.75,.06,s*1.5,.95,.14,.7,0,s*.3)}
@@ -258,7 +259,7 @@ const topper=(()=>{for(const[i,m]of[[0,PM.red],[1,PM.white],[2,PM.red]])lathe([[
  {const n=18,m=8,P=[],ix=[];for(let i=0;i<=n;i++){const t=i/n,w=t<.45?.17+t*.12:.224+.36*sin((t-.45)/.55*PI*.86)*(1-.35*t),cx=.95+t*t*1.7,cy=1.75+2.25*sin(t*1.75)*.98,a=atan2(2.25*1.75*cos(t*1.75),3.4*t);
    for(const s of[1,-1])for(let j=0;j<=m;j++){const u=(j/m*2-1),h=(s*.085+.1*(1-u*u)*(t>.4?1:.3))*Math.sqrt(max(.02,1-(i==n?1:0)))*(abs(u)==1?0:1);P.push(cx-sin(a)*h,cy+cos(a)*h,u*w*(i==n?.1:1))}}
   const r=2*(m+1);for(let i=0;i<n;i++)for(let k=0;k<2;k++)for(let j=0;j<m;j++){const a=i*r+k*(m+1)+j;ix.push(...(k?[a,a+r,a+1,a+1,a+r,a+r+1]:[a,a+1,a+r,a+1,a+r+1,a+r]))}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(ix);g.computeVertexNormals();PM.green.side=THREE.DoubleSide;const o=mesh(g,PM.green,pool);o.rotation.y=-.7}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(ix);g.computeVertexNormals();PM.green.side=THREE.DoubleSide;const o=grp(pool);o.rotation.y=LEAF;leaf=grp(o,.95,1.75,0);mesh(g,PM.green,leaf,-.95,-1.75,0)}
  const t=grp(pool,0,3.48,0);for(let i=0;i<8;i++){const o=mesh(new THREE.TorusGeometry(.72,.2,12,6,PI/4),i%2?PM.dome:PM.ringR,t);o.rotation.set(-PI/2,0,i*PI/4)}
  const h=grp(t,0,.05,0);h.scale.setScalar(1.3);duckHead(h,PM.sky);return t})();
 const uT={value:0};
@@ -271,11 +272,13 @@ const uT={value:0};
  const o=mesh(new THREE.CircleGeometry(4.8,72).rotateX(-PI/2),m,pool,0,WATER,0,false)}
 [['#2f8fd0',1],['#d3262b',2],['#a4c92f',3]].forEach(([c,n],i)=>{const d=duck(c,n);d.home=DUCKPOS[i];d.yaw0=[-1.2,-2,-.9][i];ducks.push(d);rocks.push(d)});
 // 물방울: 앞쪽 JN 개는 꼭대기 오리가 뿜는 물줄기, 나머지는 첨벙
-const JN=480,WN=JN+110,drops=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.055,0),new THREE.MeshStandardMaterial({color:'#dff6ff',emissive:'#7cc4e0',emissiveIntensity:.35,roughness:.15,transparent:true,opacity:.8}),WN),sp=Array.from({length:WN-JN},()=>({on:false,p:V(0,0,0),v:V(0,0,0),s:1}));drops.frustumCulled=false;scene.add(drops);let sq=0;
+const JN=480,WN=JN+240,drops=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.055,0),new THREE.MeshStandardMaterial({color:'#dff6ff',emissive:'#7cc4e0',emissiveIntensity:.35,roughness:.15,transparent:true,opacity:.8}),WN),sp=Array.from({length:WN-JN},()=>({on:false,p:V(0,0,0),v:V(0,0,0),s:1}));drops.frustumCulled=false;scene.add(drops);let sq=0;
 function splash(x,z,n=40,y=WATER){while(n-->0){const d=sp[sq++%sp.length],a=Math.random()*PI*2,k=.6+Math.random()*1.5;d.on=true;d.p.set(x+sin(a)*.4,y+.05,z+cos(a)*.4);d.v.set(sin(a)*k,2+Math.random()*2.6,cos(a)*k);d.s=.6+Math.random()}}
 let party=0,flow=.35,spin=0;
 const swimming=()=>ducks.filter(d=>d.state=='swim').length;
-const dance=()=>{party=15;tune()};
+const dance=()=>{const t=tune();if(t)party=t};
+// 나뭇잎을 누르면 아홉 가지 울음소리가 차례로 나고, 그동안 물이 위로 솟는다
+const squeeze=()=>{press=1;gush=leafCall(leafN++%9)};
 // 포크레인에서 가장 가까운 물가 자리. 오리를 놓거나 다시 뜰 때 쓴다
 function shore(){const a=atan2(ex.x-POOL.x,ex.z-POOL.z),D=hypot(ex.x-POOL.x,ex.z-POOL.z),d=clamp(D-4.6,2.3,3.6);return{a,D,d,x:POOL.x+sin(a)*d,z:POOL.z+cos(a)*d}}
 const called=()=>[digging1,wish,trip&&trip.rock].find(r=>r&&r.duck&&r.state=='swim');
@@ -292,6 +295,8 @@ function stepSwim(r,dt){const p=r.m.position,dx=p.x-POOL.x,dz=p.z-POOL.z;let a=a
  const u=(uT.value*.55+r.home[1]*.13)%1;r.wake.position.set(p.x,WATER+.015,p.z);r.wake.scale.setScalar(.6+u*.55);r.wake.material.opacity=(1-u)*.55}
 let had=0;
 function stepPool(dt){uT.value+=dt;party=max(0,party-dt);const n=swimming();if(n==3&&had<3)dance();had=n;ducks.forEach(r=>r.wake.visible=r.state=='swim');
+ press=max(0,press-dt*(gush>0?0:3));gush=max(0,gush-dt);leaf.rotation.z=lerp(leaf.rotation.z,-.2*press,min(1,dt*14));
+ if(gush>0)for(let i=0;i<3;i++){const d=sp[sq++%sp.length],a=Math.random()*PI*2,k=Math.random()*.7;d.on=true;d.p.set(POOL.x+sin(a)*.1,topper.position.y+.9,POOL.z+cos(a)*.1);d.v.set(sin(a)*k,5+Math.random()*1.5,cos(a)*k);d.s=.7+Math.random()*.6}
  flow=lerp(flow,party>0?1:.4+n*.13,min(1,dt*1.2));const rate=.5+flow*1.5;spin+=rate*dt;topper.rotation.y=spin;topper.position.y=3.48+flow*.06*sin(uT.value*3);
  const put=(i,s)=>{pm.scale.setScalar(s);pm.updateMatrix();drops.setMatrixAt(i,pm.matrix)};pm.rotation.set(0,0,0);
  // 물줄기: 뿜은 순간의 방향을 그대로 날아가므로 나선으로 퍼진다
@@ -346,7 +351,7 @@ const guide=new THREE.Mesh(arrowG.clone().rotateX(PI/2),new THREE.MeshBasicMater
 // 첫 터치 뒤로는 엔진과 바람 소리가 늘 깔리고, 움직이는 것마다 제 소리가 있다.
 // 아이패드 스피커는 아주 낮은 소리를 못 내므로 모든 소리에 150Hz 위 성분을 넣는다.
 let ac,out,eg,ef,hg,ho,sg,ng,nf,wg,rg,kg,ko,soilBus,pg,mg,noiseBuf,grainT=0,eo=[];
-function audio(){if(ac){if(ac.state!='running')ac.resume();return}const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();
+function audio(){if(ac){if(ac.state!='running')ac.resume();loadOwn();return}const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();
  // 여러 소리가 겹쳐도 갑자기 커지지 않게 누른다
  out=ac.createDynamicsCompressor();out.threshold.value=-20;out.ratio.value=8;out.attack.value=.004;out.release.value=.25;out.connect(ac.destination);
  const G=(v=0,to=out)=>{const g=ac.createGain();g.gain.value=v;g.connect(to);return g},O=(t,f,to)=>{const o=ac.createOscillator();o.type=t;o.frequency.value=f;o.connect(to);o.start();return o},F=(t,f,to)=>{const q=ac.createBiquadFilter();q.type=t;q.frequency.value=f;q.connect(to);return q};
@@ -358,7 +363,7 @@ function audio(){if(ac){if(ac.state!='running')ac.resume();return}const A=window
  wg=G();noise(F('lowpass',520,wg),1);rg=G();noise(F('bandpass',260,rg),2);
  kg=G();const kf=F('lowpass',620,kg);ko=[[O('sawtooth',58,G(.5,kf)),58],[O('sawtooth',117,G(.35,kf)),117]];noise(G(.12,kf),3);
  pg=G();noise(F('bandpass',1500,pg),2.5);noise(F('bandpass',620,G(.5,pg)),.5);mg=G();
- soilBus=G(2.4);ng=G(0,soilBus);nf=F('lowpass',420,ng);noise(nf,4)}
+ soilBus=G(2.4);ng=G(0,soilBus);nf=F('lowpass',420,ng);noise(nf,4);loadOwn()}
 // 흙 알갱이, 궤도 마디처럼 짧게 부딪히는 소리 하나
 function grain(t,hz,len,g,Q=1.1){const n=ac.createBufferSource(),f=ac.createBiquadFilter(),q=ac.createGain();n.buffer=noiseBuf;f.type='bandpass';f.frequency.value=hz;f.Q.value=Q;
  q.gain.setValueAtTime(0,t);q.gain.linearRampToValueAtTime(g,t+.012);q.gain.exponentialRampToValueAtTime(.0001,t+len);n.connect(f).connect(q).connect(soilBus);n.start(t,Math.random()*5.5,len+.02)}
@@ -379,15 +384,36 @@ function stepSound(busy){if(!ac)return;if(paused||!playing){armMove=swingMove=di
 function sfx(k){if(!ac||opt.mute)return;const f=opt.fx/100,t=ac.currentTime;if(!f)return;
  if(k=='thud'){grain(t,210,.28,f*.9);grain(t,620,.12,f*.4)}if(k=='leaf'){for(let i=0;i<9;i++)grain(t+i*.05+Math.random()*.03,2600+Math.random()*2200,.09,f*(.12+Math.random()*.12),.8);return}if(k=='splash'){for(let i=0;i<16;i++)grain(t+i*i*.0035+Math.random()*.02,700+Math.random()*1900,.1+Math.random()*.12,f*.34*(1-i/20),.8);return}
  // 오리 소리: 짧고 부드럽게 두 번
+ if(k=='quack'&&own&&own.quacks[6]){play1(own.quacks[6],out,f*.8,.08);return}
  if(k=='quack'){for(const[at,h]of[[.1,430],[.32,390]]){const o=ac.createOscillator(),b=ac.createBiquadFilter(),q=ac.createGain();o.type='sawtooth';o.frequency.setValueAtTime(h*.9,t+at);o.frequency.linearRampToValueAtTime(h*1.1,t+at+.04);o.frequency.linearRampToValueAtTime(h*.75,t+at+.17);b.type='bandpass';b.frequency.value=1150;b.Q.value=2.2;q.gain.setValueAtTime(0,t+at);q.gain.linearRampToValueAtTime(f*.3,t+at+.03);q.gain.exponentialRampToValueAtTime(.0001,t+at+.18);o.connect(b).connect(q).connect(out);o.start(t+at);o.stop(t+at+.2)}return}
  if(k=='brake'){grain(t,2400,.5,f*.16,.7);return}
  for(const[hz,at,len,g]of k=='done'?[[523,0,.5,.2],[659,.18,.5,.2],[784,.36,.8,.2]]:k=='count'?[[587,0,.4,.18]]:k=='tap'?[[392,0,.1,.12]]:[[110,0,.22,.3]]){const o=ac.createOscillator(),q=ac.createGain();o.frequency.value=hz;q.gain.setValueAtTime(0,t+at);q.gain.linearRampToValueAtTime(g*f,t+at+.02);q.gain.exponentialRampToValueAtTime(.0001,t+at+len);o.connect(q).connect(out);o.start(t+at);o.stop(t+at+len+.05)}}
 
 // 오르골 가락. 오리 세 마리가 다 모이거나 분수를 누르면 한 번 흐른다
-let tuneEnd=0;
-function tune(){if(!ac||ac.currentTime<tuneEnd)return;const t0=ac.currentTime+1.3,b=.3,N='G4 C5 E5 C5 D5 E5 D5 - E5 G5 A5 G5 E5 D5 C5 - A4 C5 D5 C5 E5 D5 C5 - D5 E5 G5 E5 D5 A4 C5 -'.split(' ');tuneEnd=t0+N.length*b+.8;
+// 넣은 소리 파일이 있으면 그것을 쓴다. 이 기기에만 저장하고 어디에도 보내지 않는다
+let tuneEnd=0,pack=null,own=null;
+const play1=(b,to,g,at=0)=>{const n=ac.createBufferSource(),q=ac.createGain();q.gain.value=g;n.buffer=b;n.connect(q).connect(to);n.start(ac.currentTime+at);return n};
+const store=(mode,f)=>new Promise((ok,no)=>{const o=indexedDB.open('duck-sounds',1);o.onupgradeneeded=()=>o.result.createObjectStore('s');o.onerror=()=>no(o.error);o.onsuccess=()=>{const t=o.result.transaction('s',mode),q=f(t.objectStore('s'));t.oncomplete=()=>{o.result.close();ok(q.result)};t.onabort=t.onerror=()=>no(t.error)}});
+const unb=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)).buffer;
+const decode=async p=>{const d=b=>new Promise((ok,no)=>{const q=ac.decodeAudioData(b.slice(0),ok,no);q&&q.catch(no)});return{song:p.song&&await d(p.song),quacks:await Promise.all((p.quacks||[]).map(d))}};
+let ownWait=null;const loadOwn=()=>{if(pack&&!own&&ac&&!ownWait)ownWait=decode(pack).then(o=>{own=o},()=>{}).finally(()=>ownWait=null)};
+store('readonly',s=>s.get('pack')).then(p=>{if(p){pack=p;loadOwn();songUi()}},()=>{});
+function songUi(t){$('songSay').textContent=t||(pack?'넣은 소리를 쓰고 있어요.':'가지고 있는 오리 소리 파일을 넣을 수 있어요. 이 기기에만 저장돼요.');$('songName').textContent=pack?'다른 소리 넣기':'소리 넣기';$('songDel').hidden=!pack}
+$('songAdd').addEventListener('click',()=>$('songFile').click());
+$('songDel').addEventListener('click',async()=>{try{await store('readwrite',s=>s.delete('pack'));pack=own=null;songNow&&songNow.stop();songNow=null;tuneEnd=party=0;songUi('처음 소리로 돌아왔어요.')}catch{songUi('소리를 빼지 못했어요. 다시 눌러 주세요.')}});
+$('songFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;audio();songUi('소리를 넣는 중이에요.');let p,o;
+ try{const b=await f.arrayBuffer();if(new Uint8Array(b)[0]==123){const j=JSON.parse(new TextDecoder().decode(b));p={song:j.song&&unb(j.song),quacks:(j.quacks||[]).map(unb)}}else p={song:b,quacks:pack?pack.quacks:[]};o=await decode(p)}catch{songUi('이 파일은 쓸 수 없어요. 오리 소리 파일이나 음악 파일을 골라 주세요.');return}
+ songNow&&songNow.stop();songNow=null;tuneEnd=party=0;pack=p;own=o;try{await store('readwrite',s=>s.put(p,'pack'));navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{});songUi()}catch{songUi('지금은 들을 수 있지만 저장하지 못했어요. 다음에 다시 넣어 주세요.')}});
+let songNow=null;
+// 나뭇잎 소리. 돌려주는 값은 소리 길이(초)
+const CALLS=[[[0,1.3],[.17,.8],[.27,.6],[.37,.6],[.47,1]],[[0,1],[.2,1],[.36,.8],[.5,1.4]],[[0,.8],[.1,.7],[.2,.7],[.3,.8],[.42,.8],[.54,.9]],[[0,.8],[.15,1.5]],[[0,1],[.13,.8],[.27,1.2],[.44,1.3]],[[0,3]],[[0,1.9]],[[0,1.4],[.24,1.2],[.55,1.3]],[[0,1.3],[.2,1],[.32,.8],[.42,.8]]];
+function leafCall(i){if(!ac)return .5;const f=opt.mute?0:opt.fx/100,t=ac.currentTime+.02;if(own&&own.quacks.length){const b=own.quacks[i%own.quacks.length];if(f)play1(b,out,f*.9);return b.duration}
+ const c=CALLS[i];if(f)for(const[a,l]of c)honk(t+a,l*.085,f);const e=c[c.length-1];return e[0]+e[1]*.085}
+function honk(t,len,f){const o=ac.createOscillator(),b=ac.createBiquadFilter(),q=ac.createGain();o.type='sawtooth';o.frequency.setValueAtTime(210,t);o.frequency.linearRampToValueAtTime(330,t+len);b.type='bandpass';b.Q.value=1.4;b.frequency.setValueAtTime(900,t);b.frequency.linearRampToValueAtTime(2500,t+len);q.gain.setValueAtTime(0,t);q.gain.linearRampToValueAtTime(f*.5,t+.015);q.gain.setValueAtTime(f*.5,t+len*.7);q.gain.linearRampToValueAtTime(0,t+len);o.connect(b).connect(q).connect(out);o.start(t);o.stop(t+len+.02)}
+function tune(){if(!ac||ac.currentTime<tuneEnd)return 0;if(own&&own.song){songNow=play1(own.song,mg,1.1,.5);tuneEnd=ac.currentTime+own.song.duration+.6;return own.song.duration+.6}
+ const t0=ac.currentTime+1.3,b=.3,N='G4 C5 E5 C5 D5 E5 D5 - E5 G5 A5 G5 E5 D5 C5 - A4 C5 D5 C5 E5 D5 C5 - D5 E5 G5 E5 D5 A4 C5 -'.split(' ');tuneEnd=t0+N.length*b+.8;
  const hz=n=>261.63*2**(({C:0,D:2,E:4,G:7,A:9})[n[0]]/12+(+n[1]-4)),play=(h,at,g,len)=>{for(const[m,v]of[[1,1],[3,.12]]){const o=ac.createOscillator(),q=ac.createGain();o.frequency.value=h*m;q.gain.setValueAtTime(0,at);q.gain.linearRampToValueAtTime(g*v,at+.012);q.gain.exponentialRampToValueAtTime(.0001,at+len/m);o.connect(q).connect(mg);o.start(at);o.stop(at+len+.05)}};
- N.forEach((n,i)=>{if(n!='-')play(hz(n),t0+i*b,.16,1.1);if(i%4==0)play([130.8,174.6,130.8,196,174.6,130.8,196,130.8][i/4]*2,t0+i*b,.09,1.4)})}
+ N.forEach((n,i)=>{if(n!='-')play(hz(n),t0+i*b,.16,1.1);if(i%4==0)play([130.8,174.6,130.8,196,174.6,130.8,196,130.8][i/4]*2,t0+i*b,.09,1.4)});return 13}
 
 /* ---------- 작업 ---------- */
 const JOBS={truck:{name:'트럭에 흙 싣기',ic:'local_shipping',spot:[1.2,0,0],next:'pit',end:'트럭에 흙을 다 실었어요'},
@@ -446,7 +472,8 @@ function pickRock(px,py){let b=null;const hit=(x,y,z,rad)=>{v2.set(x,y,z).projec
   // 겹쳐 보이면 앞에 있는 것을 고른다
   if(q<1){const d=(q<.8?0:1e4)+camera.position.distanceTo(r.m.position);if(!b||d<b.d)b={d,r}}}
  // 분수를 누르면 노래하며 물을 높이 뿜는다
- if(!b){if(hit(POOL.x,3,POOL.z,1.5)<1){sfx('quack');dance();return true}return false}
+ {const lx=l=>POOL.x+l*cos(LEAF),lz=l=>POOL.z-l*sin(LEAF);if((!b||b.d>1e4||camera.position.distanceTo(b.r.m.position)>camera.position.distanceTo(v1.set(lx(2),3.8,lz(2))))&&min(hit(lx(1.7),3.6,lz(1.7),.5),hit(lx(2.4),3.9,lz(2.4),.5))<1){squeeze();return true}}
+ if(!b){if(hit(POOL.x,3,POOL.z,1.5)<1){dance();return true}return false}
  if(b.r.duck)sfx('quack');
  cancel();trip=null;wish=b.r;sfx('tap');return true}
 function decide(){
@@ -613,7 +640,7 @@ function tick(dt){let busy=false;if(!paused){if(playing)busy=stepMachine(dt);els
   if(r&&r.tree){v1.set(0,r.big?3.2:1.8,0).applyQuaternion(r.m.quaternion).multiplyScalar(r.sc).add(r.m.position).applyMatrix4(camera.matrixWorldInverse);K.set(v1.x,v1.y,v1.z,(r.big?4:2.4)*r.sc)}else K.w=0}
  sky.position.copy(camera.position);sun.target.position.set(ex.x,0,ex.z);sun.position.set(ex.x-18,34,ex.z-6);stepSound(busy)}
 let last=0;function loop(t){requestAnimationFrame(loop);const dt=min(.05,(t-last)/1000||.016);last=t;tick(dt);gl.render(scene,camera)}
-fit();place();ui();requestAnimationFrame(loop);
+fit();place();ui();songUi();requestAnimationFrame(loop);
 // 점검용: 화면 없이 시간을 빨리 돌린다
-window.__game={pick(r){cancel();trip=null;wish=r},gl,fence,truck,ex,tk,rocks,keys:down,act,decide,progress,start,run(s){for(let i=0;i<s*60;i++)tick(1/60);gl.render(scene,camera)},get job(){return job},get finished(){return finished},auto:()=>auto.length||(trip||wish?1:0),cam,camera,get wish(){return wish},inPit,ducks,POOL,dance,swimming,floorAt,get sound(){return{ac,out}},height};
+window.__game={pick(r){cancel();trip=null;wish=r},gl,fence,truck,ex,tk,rocks,keys:down,act,decide,progress,start,run(s){for(let i=0;i<s*60;i++)tick(1/60);gl.render(scene,camera)},get job(){return job},get finished(){return finished},auto:()=>auto.length||(trip||wish?1:0),cam,camera,get wish(){return wish},inPit,squeeze,get own(){return own},get leaf(){return{press,gush,leafN}},get songOn(){return ac&&ac.currentTime<tuneEnd},LEAF,ducks,POOL,dance,swimming,floorAt,get sound(){return{ac,out}},height};
 }

@@ -5,7 +5,7 @@
 <title>포크레인 작업장</title>
 <meta name="claude:search" content="브라우저에서 하는 3D 포크레인 운전 게임. 포크레인을 몰아 흙을 파서 덤프트럭에 싣고, 구덩이를 메우고, 바위를 옮기고, 나무를 뿌리째 퍼올려 옮겨 심고, 오리를 분수 수영장에 넣는다. 시간제한과 점수가 없는 공사장 시뮬레이터이며 화면의 큰 버튼을 손가락으로 눌러 조작한다. Excavator digger construction simulator.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<link rel="stylesheet" href="fonts.css?v=15">
+<link rel="stylesheet" href="fonts.css?v=16">
 <style>
 :root{color-scheme:light;--panel:#fff;--ink:#24211a;--sub:#5d574a;--line:#d8d3c6;--soft:#f2efe6;--main:#ffc21a;--main-h:#f2b200;--pick:#fff0c2}
 *{box-sizing:border-box;min-width:0}
@@ -66,6 +66,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;heigh
 .box button{min-height:56px}#done .row{flex-wrap:wrap}#done .row>*{flex:1 1 140px}
 #start button,.box button{touch-action:pan-y}
 #done{z-index:3;top:auto;bottom:16px;transform:translateX(-50%);max-width:calc(100% - 672px);padding:16px}
+#songSay{font-size:14px;color:var(--sub);margin-top:8px}
 #fail{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
 @media(max-width:1023px){
  #hint,#hint.up{bottom:auto;top:144px;max-width:calc(100% - 32px)}#hint.up{top:304px}
@@ -132,6 +133,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;heigh
   <label for="eng">엔진 소리<input type="range" id="eng" min="0" max="100"></label>
   <label for="fx">작업 소리<input type="range" id="fx" min="0" max="100"></label>
   <div><p class="lab">움직이는 빠르기</p><div class="row" role="radiogroup" aria-label="움직이는 빠르기"><button id="slow" role="radio">천천히</button><button id="norm" role="radio">보통</button></div></div>
+  <div><p class="lab">오리 노래와 울음소리</p><div class="row"><button id="songAdd"><span id="songName">소리 넣기</span></button><button id="songDel" hidden>넣은 소리 빼기</button></div><p id="songSay" role="status"></p><input type="file" id="songFile" accept="audio/*,.json,application/json" hidden></div>
   <button id="home"><span data-i="my_location"></span>작업 자리로 옮기기</button>
   <button id="resume" class="main"><span data-i="play_arrow"></span>계속하기</button>
 </section>
@@ -140,8 +142,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;heigh
   <div class="row"><button id="again">한 번 더</button><button id="go" class="main"></button></div>
 </section>
 
-<script src="icons.js?v=15"></script>
+<script src="icons.js?v=16"></script>
 <script src="three.min.js"></script>
-<script src="game.js?v=15"></script>
+<script src="game.js?v=16"></script>
 </body>
 </html>
