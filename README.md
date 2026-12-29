@@ -2,7 +2,7 @@
 
 브라우저에서 바로 하는 3D 포크레인 게임입니다. 시간제한과 점수가 없습니다.
 
-**게임 열기: https://aryeon0228.github.io/excavator-game/**
+**게임 열기: https://studio-penumbra.com/excavator-game/**
 
 아이패드 터치를 기준으로 만들었고 컴퓨터와 휴대폰에서도 열립니다.
 
