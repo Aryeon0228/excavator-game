@@ -4,6 +4,8 @@
 
 **게임 열기: https://studio-penumbra.com/excavator-game/**
 
+**유리 엘리베이터: https://studio-penumbra.com/excavator-game/elevator/**
+
 아이패드 터치를 기준으로 만들었고 컴퓨터와 휴대폰에서도 열립니다.
 
 ## 사용한 자료
