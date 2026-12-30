@@ -8,7 +8,7 @@ const clamp=(v,a,b)=>min(b,max(a,v)),lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>t*t*(3-2*
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 
 /* ---------- 설정 저장 ---------- */
-const opt={color:0,eng:35,fx:50,slow:false,mute:false,levers:innerWidth>=1024};
+const opt={color:0,eng:35,fx:50,slow:false,again:true,mute:false,levers:innerWidth>=1024};
 try{Object.assign(opt,JSON.parse(localStorage.getItem('excavator')||'{}'))}catch{}
 const save=()=>{try{localStorage.setItem('excavator',JSON.stringify(opt))}catch{}};
 
@@ -313,7 +313,8 @@ function splash(x,z,n=40,y=WATER){while(n-->0){const d=sp[sq++%sp.length],a=Math
 let party=0,flow=.35,spin=0,force=.4;
 const afloat=r=>r.state=='swim'||r.state=='top'||r.state=='hop';
 const swimming=()=>ducks.filter(d=>afloat(d)).length;
-const dance=()=>{const t=tune();if(t)party=t};
+let sing=false;   // 노래를 되풀이하는 중
+const dance=()=>{sing=true;const t=tune();if(t)party=t};
 // 나뭇잎을 누르면 아홉 가지 울음소리가 차례로 나고, 그동안 물이 위로 솟는다
 const squeeze=()=>{press=1;gush=leafCall(leafN++%9)};
 // 포크레인에서 가장 가까운 물가 자리. 오리를 놓거나 다시 뜰 때 쓴다
@@ -346,7 +347,8 @@ const JETS=[f=>[0,1,2,3].map(i=>{const x=sin(i*PI/2),z=cos(i*PI/2),v=1.35+f*1.35
  f=>holesOf[2].map(([x,z])=>[x*1.5,.93,z*1.5,x*(5+f*4),3.6+f*2.4,.12]),
  f=>[[0,.34,1.15,0,3+f*2,1.15+f*.6]]];
 let had=0;
-function stepPool(dt){uT.value+=dt;age+=dt;party=max(0,party-dt);const n=swimming();if(n==3&&had<3)dance();had=n;
+function stepPool(dt){uT.value+=dt;age+=dt;party=max(0,party-dt);const n=swimming();if(n==3&&had<3)dance();if(n<had)sing=false;had=n;
+ if(songNow)party=max(party,.3);else if(sing&&opt.again&&party<=0&&ac&&!opt.mute)dance();
  if(top!==tube&&!afloat(top)){top=tube;if(tube.state=='swim')hop(tube,POOL.x,tube.seat,POOL.z,true);else tube.h={t:0,p:tube.m.position.clone(),q:V(POOL.x,tube.seat,POOL.z),s:tube.m.scale.x,up:true}}
  if(tube.state=='swim')stepSwim(tube,dt);else stepTop(tube,dt);flock.forEach(r=>r.wake.visible=r.state=='swim');
  press=max(0,press-dt*(gush>0?0:3));gush=max(0,gush-dt);leaf.rotation.z=lerp(leaf.rotation.z,-.2*press,min(1,dt*14));
@@ -442,7 +444,9 @@ function stepSound(busy){if(!ac)return;if(paused||!playing){armMove=swingMove=di
  const roll=live?min(1,(abs(ex.v)+abs(ex.turn)*2)/3):0;set(rg.gain,f*roll*.5);
  if(live){const tr=abs(ex.travel[0])+abs(ex.travel[1]);clink+=min(.3,abs(tr-rolled));rolled=tr;if(clink>.5){clink=0;if(f){grain(t,340,.09,f*.4);grain(t+.02,1500,.05,f*.12,4)}}}
  // 수영장에 가까이 갈수록 분수 소리가 들린다
- set(pg.gain,live?f*(.05+flow*.09)/(1+(poolD(ex.x,ex.z)/11)**2):0,.3);set(mg.gain,live?f:0,.08);
+ set(pg.gain,live?f*(.05+flow*.09)/(1+(poolD(ex.x,ex.z)/11)**2):0,.3);set(mg.gain,live?f/(1+(max(0,poolD(ex.x,ex.z)-12)/16)**2):0,.08);
+ // 설정을 여는 동안에는 노래도 그 자리에서 기다린다
+ if(songNow&&songNow.live!==live){songNow.live=live;songNow.playbackRate.setValueAtTime(live?1:0,t)}
  const moving=tk.state!='wait',far=1/(1+(hypot(truck.position.x-ex.x,truck.position.z-ex.z)/22)**2);set(kg.gain,e*far*(moving?.3+tk.v/8*.35:.1),.2);ko.forEach(([o,b])=>set(o.frequency,b*(moving?1.05+tk.v*.07:1),.25));
  const w=max(digging,pouring*.6);
  set(nf.frequency,digging>pouring?380:900,.08);set(ng.gain,f*w*.55,.07);
@@ -462,7 +466,9 @@ let tuneEnd=0,pack=null,own=null;
 const play1=(b,to,g,at=0)=>{const n=ac.createBufferSource(),q=ac.createGain();q.gain.value=g;n.buffer=b;n.connect(q).connect(to);n.start(ac.currentTime+at);return n};
 const store=(mode,f)=>new Promise((ok,no)=>{const o=indexedDB.open('duck-sounds',1);o.onupgradeneeded=()=>o.result.createObjectStore('s');o.onerror=()=>no(o.error);o.onsuccess=()=>{const t=o.result.transaction('s',mode),q=f(t.objectStore('s'));t.oncomplete=()=>{o.result.close();ok(q.result)};t.onabort=t.onerror=()=>no(t.error)}});
 const unb=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)).buffer;
-const decode=async p=>{const d=b=>new Promise((ok,no)=>{const q=ac.decodeAudioData(b.slice(0),ok,no);q&&q.catch(no)});return{song:p.song&&await d(p.song),quacks:await Promise.all((p.quacks||[]).map(d))}};
+// 노래 끝을 천천히 줄여서 뚝 끊기지 않게 한다
+const soften=b=>{const n=min(b.length,floor(b.sampleRate*1.6));for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[b.length-1-i]*=.5-.5*cos(PI*i/n)}return b};
+const decode=async p=>{const d=b=>new Promise((ok,no)=>{const q=ac.decodeAudioData(b.slice(0),ok,no);q&&q.catch(no)});return{song:p.song&&soften(await d(p.song)),quacks:await Promise.all((p.quacks||[]).map(d))}};
 let ownWait=null;const loadOwn=()=>{if(pack&&!own&&ac&&!ownWait)ownWait=decode(pack).then(o=>{own=o},()=>{}).finally(()=>ownWait=null)};
 // 잠근 소리 파일. 주소 끝에 열쇠가 있는 링크로 열어야 풀린다. 직접 넣은 소리가 있으면 그것이 먼저다
 const readPack=b=>{const j=JSON.parse(new TextDecoder().decode(b));return{song:j.song&&unb(j.song),quacks:(j.quacks||[]).map(unb)}};
@@ -472,6 +478,7 @@ async function openLocked(n=3){if(!key||!crypto.subtle)return;try{const q=await 
   if(pack&&pack.mine)return;pack=readPack(d);own=null;loadOwn();songUi()}catch{if(n>1)setTimeout(()=>openLocked(n-1),4000)}}
 store('readonly',s=>s.get('pack')).then(p=>{if(p&&(p.mine||!key)){p.mine=true;pack=p;loadOwn();songUi()}},()=>{}).finally(()=>{if(!pack)openLocked()});
 function songUi(t){$('songSay').textContent=t||(pack?(pack.mine?'넣은 소리를 쓰고 있어요.':'오리 소리가 들어 있어요.'):'가지고 있는 오리 소리 파일을 넣을 수 있어요. 이 기기에만 저장돼요.');$('songName').textContent=pack?'다른 소리 넣기':'소리 넣기';$('songDel').hidden=!(pack&&pack.mine)}
+for(const[i,v]of[['again',true],['once',false]])$(i).addEventListener('click',()=>{opt.again=v;save();ui()});
 $('hear').addEventListener('click',()=>{if(opt.mute||!opt.fx){opt.mute=false;opt.fx=opt.fx||50;save();ui()}audio();setTimeout(()=>{leafCall(0);songUi(ac&&ac.state=='running'?'오리 소리를 냈어요. 안 들리면 기기 음량을 올려 주세요.':'소리가 아직 막혀 있어요. 한 번 더 눌러 주세요.')},250)});
 $('songAdd').addEventListener('click',()=>$('songFile').click());
 $('songDel').addEventListener('click',async()=>{try{await store('readwrite',s=>s.delete('pack'));pack=own=null;songNow&&songNow.stop();songNow=null;tuneEnd=party=0;songUi('처음 소리로 돌아왔어요.');openLocked()}catch{songUi('소리를 빼지 못했어요. 다시 눌러 주세요.')}});
@@ -484,7 +491,7 @@ const CALLS=[[[0,1.3],[.17,.8],[.27,.6],[.37,.6],[.47,1]],[[0,1],[.2,1],[.36,.8]
 function leafCall(i){if(!ac)return .5;const f=opt.mute?0:opt.fx/100,t=ac.currentTime+.02;if(own&&own.quacks.length){const b=own.quacks[i%own.quacks.length];if(f)play1(b,out,f*.9);return b.duration}
  const c=CALLS[i];if(f)for(const[a,l]of c)honk(t+a,l*.085,f);const e=c[c.length-1];return e[0]+e[1]*.085}
 function honk(t,len,f){const o=ac.createOscillator(),b=ac.createBiquadFilter(),q=ac.createGain();o.type='sawtooth';o.frequency.setValueAtTime(210,t);o.frequency.linearRampToValueAtTime(330,t+len);b.type='bandpass';b.Q.value=1.4;b.frequency.setValueAtTime(900,t);b.frequency.linearRampToValueAtTime(2500,t+len);q.gain.setValueAtTime(0,t);q.gain.linearRampToValueAtTime(f*.5,t+.015);q.gain.setValueAtTime(f*.5,t+len*.7);q.gain.linearRampToValueAtTime(0,t+len);o.connect(b).connect(q).connect(out);o.start(t);o.stop(t+len+.02)}
-function tune(){if(!ac||ac.currentTime<tuneEnd)return 0;if(own&&own.song){songNow=play1(own.song,mg,1.1,.5);tuneEnd=ac.currentTime+own.song.duration+.6;return own.song.duration+.6}
+function tune(){if(!ac||songNow||ac.currentTime<tuneEnd)return 0;if(own&&own.song){const n=songNow=play1(own.song,mg,1.1,.5);n.onended=()=>{if(songNow===n){songNow=null;tuneEnd=ac.currentTime+.8}};return 1}
  const t0=ac.currentTime+1.3,b=.3,N='G4 C5 E5 C5 D5 E5 D5 - E5 G5 A5 G5 E5 D5 C5 - A4 C5 D5 C5 E5 D5 C5 - D5 E5 G5 E5 D5 A4 C5 -'.split(' ');tuneEnd=t0+N.length*b+.8;
  const hz=n=>261.63*2**(({C:0,D:2,E:4,G:7,A:9})[n[0]]/12+(+n[1]-4)),play=(h,at,g,len)=>{for(const[m,v]of[[1,1],[3,.12]]){const o=ac.createOscillator(),q=ac.createGain();o.frequency.value=h*m;q.gain.setValueAtTime(0,at);q.gain.linearRampToValueAtTime(g*v,at+.012);q.gain.exponentialRampToValueAtTime(.0001,at+len/m);o.connect(q).connect(mg);o.start(at);o.stop(at+len+.05)}};
  N.forEach((n,i)=>{if(n!='-')play(hz(n),t0+i*b,.16,1.1);if(i%4==0)play([130.8,174.6,130.8,196,174.6,130.8,196,130.8][i/4]*2,t0+i*b,.09,1.4)});return 13}
@@ -692,7 +699,7 @@ function hud(){const t=decide(),g=trip||t.g||null;let say='';
  if(g){spotRing.position.set(g.x,.07,g.z);pin.position.set(g.x,height(g.x,g.z)+(g.spot?2.6:g.pile?3:max(2.4,((g.rock||g.r||{}).top||0)+1.2)),g.z);const d=atan2(g.x-ex.x,g.z-ex.z);guide.position.set(ex.x+sin(d)*3.6,ex.y+.35,ex.z+cos(d)*3.6);guide.rotation.y=d;guide.visible=hypot(g.x-ex.x,g.z-ex.z)>5}}
 function ui(){$('start').hidden=playing;for(const i of['job','top','drive','right'])$(i).hidden=!playing;$('shade').hidden=$('menu').hidden=!paused;$('levers').hidden=!opt.levers;$('lev').setAttribute('aria-pressed',opt.levers);
  const L=opt.levers?'팔 레버 숨기기':'팔 레버 보이기';$('lev').title=L;$('lev').ariaLabel=L;const m=opt.mute?'소리 켜기':'소리 끄기';$('mute').title=m;$('mute').ariaLabel=m;$('mute').firstElementChild.innerHTML=icon(opt.mute?'volume_off':'volume_up');
- $('slow').setAttribute('aria-checked',opt.slow);$('norm').setAttribute('aria-checked',!opt.slow);$('eng').value=opt.eng;$('fx').value=opt.fx;
+ $('slow').setAttribute('aria-checked',opt.slow);$('norm').setAttribute('aria-checked',!opt.slow);$('again').setAttribute('aria-checked',opt.again);$('once').setAttribute('aria-checked',!opt.again);$('eng').value=opt.eng;$('fx').value=opt.fx;
  document.querySelectorAll('#cols button').forEach((b,i)=>b.setAttribute('aria-checked',i==opt.color));M.body.color.set(COLORS[opt.color][0]);lastHud='';if(!playing)$('hint').hidden=true}
 function pause(v){paused=v;release();ui();if(v)$('resume').focus();else document.activeElement.blur()}
 const click=(id,f)=>$(id).addEventListener('click',e=>{audio();f(e);if(playing&&!paused)document.activeElement.blur()});
@@ -719,5 +726,5 @@ function tick(dt){let busy=false;if(!paused){if(playing)busy=stepMachine(dt);els
 let last=0;function loop(t){requestAnimationFrame(loop);const dt=min(.05,(t-last)/1000||.016);last=t;tick(dt);gl.render(scene,camera)}
 fit();place();ui();songUi();requestAnimationFrame(loop);
 // 점검용: 화면 없이 시간을 빨리 돌린다
-window.__game={pick(r){cancel();trip=null;wish=r},gl,fence,truck,ex,tk,rocks,keys:down,act,decide,progress,start,run(s){for(let i=0;i<s*60;i++)tick(1/60);gl.render(scene,camera)},get job(){return job},get finished(){return finished},auto:()=>auto.length||(trip||wish?1:0),cam,camera,get wish(){return wish},inPit,squeeze,get own(){return own},get leaf(){return{press,gush,leafN}},get songOn(){return ac&&ac.currentTime<tuneEnd},LEAF,ducks,tube,flock,climb,get top(){return top},POOL,dance,swimming,floorAt,get sound(){return{ac,out}},height};
+window.__game={pick(r){cancel();trip=null;wish=r},gl,fence,truck,ex,tk,rocks,keys:down,act,decide,progress,start,run(s){for(let i=0;i<s*60;i++)tick(1/60);gl.render(scene,camera)},get job(){return job},get finished(){return finished},auto:()=>auto.length||(trip||wish?1:0),cam,camera,get wish(){return wish},inPit,squeeze,get own(){return own},get leaf(){return{press,gush,leafN}},get songOn(){return!!songNow||!!ac&&ac.currentTime<tuneEnd},get song(){return songNow},LEAF,ducks,tube,flock,climb,get top(){return top},POOL,dance,swimming,floorAt,get sound(){return{ac,out}},height};
 }
