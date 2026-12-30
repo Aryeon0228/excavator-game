@@ -308,9 +308,9 @@ const uT={value:0};
 [['#2a87c8',1],['#d3222a',2],['#a2ca2a',3]].forEach(([c,n],i)=>{const d=duck(c,n);d.home=DUCKPOS[i];d.yaw0=[-1.2,-2,-.9][i];ducks.push(d);rocks.push(d)});
 const flock=[...ducks,tube];let top=tube,age=9;   // top: 꽃 위에 앉은 오리, age: 앉은 뒤 지난 시간
 // 물방울: 앞쪽 JN 개는 꼭대기 오리가 뿜는 물줄기, 나머지는 첨벙
-const JN=480,WN=JN+240,drops=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.055,0),new THREE.MeshStandardMaterial({color:'#dff6ff',emissive:'#7cc4e0',emissiveIntensity:.35,roughness:.15,transparent:true,opacity:.8}),WN),sp=Array.from({length:WN-JN},()=>({on:false,p:V(0,0,0),v:V(0,0,0),s:1}));drops.frustumCulled=false;scene.add(drops);let sq=0;
+const JN=480,WN=JN+560,drops=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.055,0),new THREE.MeshStandardMaterial({color:'#dff6ff',emissive:'#7cc4e0',emissiveIntensity:.35,roughness:.15,transparent:true,opacity:.8}),WN),sp=Array.from({length:WN-JN},()=>({on:false,p:V(0,0,0),v:V(0,0,0),s:1}));drops.frustumCulled=false;scene.add(drops);let sq=0;
 function splash(x,z,n=40,y=WATER){while(n-->0){const d=sp[sq++%sp.length],a=Math.random()*PI*2,k=.6+Math.random()*1.5;d.on=true;d.p.set(x+sin(a)*.4,y+.05,z+cos(a)*.4);d.v.set(sin(a)*k,2+Math.random()*2.6,cos(a)*k);d.s=.6+Math.random()}}
-let party=0,flow=.35,spin=0,force=.4;
+let party=0,flow=.35,spin=0,force=.4,whirl=0,fling=0;   // whirl: 꼭대기 오리가 도는 빠르기
 const afloat=r=>r.state=='swim'||r.state=='top'||r.state=='hop';
 const swimming=()=>ducks.filter(d=>afloat(d)).length;
 let sing=false;   // 노래를 되풀이하는 중
@@ -337,12 +337,12 @@ function climb(r){if(flock.some(o=>o.state=='hop')){sfx('quack');return}
  const old=top;top=r;hop(r,POOL.x,r.seat,POOL.z,true);
  if(old.state=='top'){const A=flock.filter(o=>o.state=='swim').map(o=>atan2(o.m.position.x-POOL.x,o.m.position.z-POOL.z)).sort((a,b)=>a-b);let a=r.h.p?atan2(r.h.p.x-POOL.x,r.h.p.z-POOL.z)+PI:0,g=0;A.forEach((v,i)=>{const w=((i+1<A.length?A[i+1]:A[0]+2*PI)-v);if(w>g){g=w;a=v+w/2+.2}});hop(old,POOL.x+sin(a)*3.15,WATER+old.sit,POOL.z+cos(a)*3.15,false)}
  sfx('quack')}
-function stepTop(r,dt){if(r.state=='top'){r.m.position.y=r.seat+force*.05*sin(uT.value*3);r.yaw=spin;r.m.rotation.set(0,spin,0);return}
+function stepTop(r,dt){if(r.state=='top'){r.m.position.y=r.seat+force*.05*sin(uT.value*3);r.yaw=spin;r.m.rotation.set(r===tube?whirl*.009:0,spin,0,'YXZ');return}
  const h=r.h;h.t=min(1,h.t+dt/1.1);const t=h.t,p=r.m.position;p.lerpVectors(h.p,h.q,t*t*(3-2*t));p.y=lerp(h.p.y,h.q.y,t)+(h.up?2.6:1.5)*4*t*(1-t);r.m.scale.setScalar(lerp(h.s,h.up?r.on:r.off,t));
  if(!h.up)r.yaw+=wrap(atan2(h.q.x-h.p.x,h.q.z-h.p.z)-r.yaw)*min(1,dt*5);r.m.rotation.set((h.up?-.35:.3)*sin(t*PI),r.yaw,0,'YXZ');
  if(t<1)return;if(h.up){r.state='top';spin=r.yaw;age=0;sfx('thud',.35);sfx('quack')}else{r.state='swim';r.vy=-1.5;splash(p.x,p.z,45);sfx('splash')}}
 // 물구멍마다 [나오는 자리 x y z, 처음 속도 x y z]. 앉은 오리가 바라보는 쪽이 z다
-const JETS=[f=>[0,1,2,3].map(i=>{const x=sin(i*PI/2),z=cos(i*PI/2),v=1.35+f*1.35;return[x*1.12,.08,z*1.12,x*v,1.5+f*1.4,z*v]}),
+const JETS=[f=>[0,1,2,3].map(i=>{const x=sin(i*PI/2),z=cos(i*PI/2),v=1.35+f*1.35;return[x*1.12,.08,z*1.12,x*v+z*whirl*.12,1.5+f*1.4,z*v-x*whirl*.12]}),
  f=>holesOf[1].map(([x,z])=>[x*1.5,.93,z*1.5,x*(8+f*6),3.4+f*2.3,z*(8+f*6)]),
  f=>holesOf[2].map(([x,z])=>[x*1.5,.93,z*1.5,x*(5+f*4),3.6+f*2.4,.12]),
  f=>[[0,.34,1.15,0,3+f*2,1.15+f*.6]]];
@@ -355,7 +355,13 @@ function stepPool(dt){uT.value+=dt;age+=dt;party=max(0,party-dt);const n=swimmin
  const sat=top.state=='top',y0=top.seat;
  // 꽃이 잠깐 비면 물이 보글거리고, 튜브 오리는 나뭇잎을 누를 때 머리 위로도 뿜는다
  if(!sat||gush>0&&top===tube)for(let i=0;i<(sat?3:1);i++){const d=sp[sq++%sp.length],a=Math.random()*PI*2,k=Math.random()*.7;d.on=true;d.p.set(POOL.x+sin(a)*.1,sat?y0+1.3:3.1,POOL.z+cos(a)*.1);d.v.set(sin(a)*k,sat?5+Math.random()*1.5:1.6+Math.random(),cos(a)*k);d.s=.7+Math.random()*.6}
- flow=lerp(flow,party>0?1:.4+n*.13,min(1,dt*1.2));force=lerp(force,gush>0?1.2:flow,min(1,dt*4));const rate=top===tube?.5+flow*1.5:.2+flow*.25;if(sat)spin+=rate*dt;
+ flow=lerp(flow,party>0?1:.4+n*.13,min(1,dt*1.2));force=lerp(force,gush>0?1.2:flow,min(1,dt*4));
+ // 튜브 오리는 1초에 한 바퀴쯤 힘차게 돈다. 천천히 시작해서 점점 빨라진다
+ whirl=sat?lerp(whirl,top===tube?5+flow*3+(gush>0?1:0):.2+flow*.25,min(1,dt*(top===tube?.9:3))):0;const rate=whirl;spin+=rate*dt;
+ // 도는 힘에 물방울이 옆으로 날아가고, 물줄기가 떨어진 자리에서도 물이 튄다
+ if(sat&&top===tube)for(fling=min(14,fling+dt*rate*48);fling>=1;fling--){const d=sp[sq++%sp.length],a=Math.random()*PI*2,s=sin(a),c=cos(a),u=Math.random();d.on=true;
+  if(u<.62){const o=rate*(.3+Math.random()*.42),q=rate*(.12+Math.random()*.3);d.p.set(POOL.x+s*1.1,y0+.1+Math.random()*.5,POOL.z+c*1.1);d.v.set(s*q+c*o,1+Math.random()*2.6,c*q-s*o);d.s=.8+Math.random()*1.1}
+  else{const q=3+Math.random()*1.4;d.p.set(POOL.x+s*q,WATER+.05,POOL.z+c*q);d.v.set(s*.5+c*rate*.12,1.2+Math.random()*1.8,c*.5-s*rate*.12);d.s=.7+Math.random()*.8}}
  const put=(i,s)=>{pm.scale.setScalar(s);pm.updateMatrix();drops.setMatrixAt(i,pm.matrix)};pm.rotation.set(0,0,0);
  // 물줄기: 뿜은 순간의 방향을 그대로 날아가므로 돌면 나선으로 퍼진다
  const J=JETS[top.num](force),M=J.length,L=M==1?200:JN;
@@ -444,7 +450,7 @@ function stepSound(busy){if(!ac)return;if(paused||!playing){armMove=swingMove=di
  const roll=live?min(1,(abs(ex.v)+abs(ex.turn)*2)/3):0;set(rg.gain,f*roll*.5);
  if(live){const tr=abs(ex.travel[0])+abs(ex.travel[1]);clink+=min(.3,abs(tr-rolled));rolled=tr;if(clink>.5){clink=0;if(f){grain(t,340,.09,f*.4);grain(t+.02,1500,.05,f*.12,4)}}}
  // 수영장에 가까이 갈수록 분수 소리가 들린다
- set(pg.gain,live?f*(.05+flow*.09)/(1+(poolD(ex.x,ex.z)/11)**2):0,.3);set(mg.gain,live?f/(1+(max(0,poolD(ex.x,ex.z)-12)/16)**2):0,.08);
+ set(pg.gain,live?f*(.05+flow*.09+(top===tube?whirl*.006:0))/(1+(poolD(ex.x,ex.z)/11)**2):0,.3);set(mg.gain,live?f/(1+(max(0,poolD(ex.x,ex.z)-12)/16)**2):0,.08);
  // 설정을 여는 동안에는 노래도 그 자리에서 기다린다
  if(songNow&&songNow.live!==live){songNow.live=live;songNow.playbackRate.setValueAtTime(live?1:0,t)}
  const moving=tk.state!='wait',far=1/(1+(hypot(truck.position.x-ex.x,truck.position.z-ex.z)/22)**2);set(kg.gain,e*far*(moving?.3+tk.v/8*.35:.1),.2);ko.forEach(([o,b])=>set(o.frequency,b*(moving?1.05+tk.v*.07:1),.25));
@@ -726,5 +732,5 @@ function tick(dt){let busy=false;if(!paused){if(playing)busy=stepMachine(dt);els
 let last=0;function loop(t){requestAnimationFrame(loop);const dt=min(.05,(t-last)/1000||.016);last=t;tick(dt);gl.render(scene,camera)}
 fit();place();ui();songUi();requestAnimationFrame(loop);
 // 점검용: 화면 없이 시간을 빨리 돌린다
-window.__game={pick(r){cancel();trip=null;wish=r},gl,fence,truck,ex,tk,rocks,keys:down,act,decide,progress,start,run(s){for(let i=0;i<s*60;i++)tick(1/60);gl.render(scene,camera)},get job(){return job},get finished(){return finished},auto:()=>auto.length||(trip||wish?1:0),cam,camera,get wish(){return wish},inPit,squeeze,get own(){return own},get leaf(){return{press,gush,leafN}},get songOn(){return!!songNow||!!ac&&ac.currentTime<tuneEnd},get song(){return songNow},LEAF,ducks,tube,flock,climb,get top(){return top},POOL,dance,swimming,floorAt,get sound(){return{ac,out}},height};
+window.__game={pick(r){cancel();trip=null;wish=r},gl,fence,truck,ex,tk,rocks,keys:down,act,decide,progress,start,run(s){for(let i=0;i<s*60;i++)tick(1/60);gl.render(scene,camera)},get job(){return job},get finished(){return finished},auto:()=>auto.length||(trip||wish?1:0),cam,camera,get wish(){return wish},inPit,squeeze,get own(){return own},get leaf(){return{press,gush,leafN}},get songOn(){return!!songNow||!!ac&&ac.currentTime<tuneEnd},get song(){return songNow},LEAF,ducks,tube,flock,climb,get top(){return top},get whirl(){return whirl},POOL,dance,swimming,floorAt,get sound(){return{ac,out}},height};
 }
