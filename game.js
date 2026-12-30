@@ -409,7 +409,16 @@ const guide=new THREE.Mesh(arrowG.clone().rotateX(PI/2),new THREE.MeshBasicMater
 // 첫 터치 뒤로는 엔진과 바람 소리가 늘 깔리고, 움직이는 것마다 제 소리가 있다.
 // 아이패드 스피커는 아주 낮은 소리를 못 내므로 모든 소리에 150Hz 위 성분을 넣는다.
 let ac,out,eg,ef,hg,ho,sg,ng,nf,wg,rg,kg,ko,soilBus,pg,mg,noiseBuf,grainT=0,eo=[];
-function audio(){if(ac){if(ac.state!='running')ac.resume();loadOwn();return}const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();
+// 아이패드는 무음 모드에서 웹의 효과음만 끈다. 음악 앱처럼 재생한다고 알려서 무음 모드에서도 들리게 한다
+let quiet=null,checking=0;
+function loud(){try{if(navigator.audioSession){if(navigator.audioSession.type!='playback')navigator.audioSession.type='playback';return}}catch{}
+ // 예전 아이패드에는 그 기능이 없어 소리 없는 음악을 틀어 둔다
+ if(!matchMedia('(pointer:coarse)').matches)return;if(!quiet){const n=8000,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);
+  quiet=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));quiet.loop=true;quiet.setAttribute('playsinline','')}
+ if(quiet.paused)quiet.play().catch(()=>{})}
+// 누른 뒤에도 소리 시계가 멈춰 있으면 소리 장치를 새로 만든다. 다른 앱에 다녀온 뒤 조용해지는 일을 막는다
+function check(){if(checking)return;const a=ac,t=a.currentTime;checking=setTimeout(()=>{checking=0;if(ac!==a||document.hidden||a.currentTime>t)return;try{a.close().catch(()=>{})}catch{}ac=null;eo.length=0;grainT=tuneEnd=party=0;songNow=ownWait=null;audio()},700)}
+function audio(){loud();if(ac){if(ac.state!='running')ac.resume().catch(()=>{});check();loadOwn();return}const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();if(ac.state!='running')ac.resume().catch(()=>{});
  // 여러 소리가 겹쳐도 갑자기 커지지 않게 누른다
  out=ac.createDynamicsCompressor();out.threshold.value=-20;out.ratio.value=8;out.attack.value=.004;out.release.value=.25;out.connect(ac.destination);
  const G=(v=0,to=out)=>{const g=ac.createGain();g.gain.value=v;g.connect(to);return g},O=(t,f,to)=>{const o=ac.createOscillator();o.type=t;o.frequency.value=f;o.connect(to);o.start();return o},F=(t,f,to)=>{const q=ac.createBiquadFilter();q.type=t;q.frequency.value=f;q.connect(to);return q};
@@ -463,6 +472,7 @@ async function openLocked(n=3){if(!key||!crypto.subtle)return;try{const q=await 
   if(pack&&pack.mine)return;pack=readPack(d);own=null;loadOwn();songUi()}catch{if(n>1)setTimeout(()=>openLocked(n-1),4000)}}
 store('readonly',s=>s.get('pack')).then(p=>{if(p&&(p.mine||!key)){p.mine=true;pack=p;loadOwn();songUi()}},()=>{}).finally(()=>{if(!pack)openLocked()});
 function songUi(t){$('songSay').textContent=t||(pack?(pack.mine?'넣은 소리를 쓰고 있어요.':'오리 소리가 들어 있어요.'):'가지고 있는 오리 소리 파일을 넣을 수 있어요. 이 기기에만 저장돼요.');$('songName').textContent=pack?'다른 소리 넣기':'소리 넣기';$('songDel').hidden=!(pack&&pack.mine)}
+$('hear').addEventListener('click',()=>{if(opt.mute||!opt.fx){opt.mute=false;opt.fx=opt.fx||50;save();ui()}audio();setTimeout(()=>{leafCall(0);songUi(ac&&ac.state=='running'?'오리 소리를 냈어요. 안 들리면 기기 음량을 올려 주세요.':'소리가 아직 막혀 있어요. 한 번 더 눌러 주세요.')},250)});
 $('songAdd').addEventListener('click',()=>$('songFile').click());
 $('songDel').addEventListener('click',async()=>{try{await store('readwrite',s=>s.delete('pack'));pack=own=null;songNow&&songNow.stop();songNow=null;tuneEnd=party=0;songUi('처음 소리로 돌아왔어요.');openLocked()}catch{songUi('소리를 빼지 못했어요. 다시 눌러 주세요.')}});
 $('songFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;audio();songUi('소리를 넣는 중이에요.');let p,o;
@@ -583,6 +593,7 @@ const release=()=>Object.keys(keys).forEach(k=>down(k,false));
 for(const n of['gesturestart','dblclick','contextmenu'])document.addEventListener(n,e=>e.preventDefault());
 document.addEventListener('touchend',audio);
 // 어떤 버튼이든 누르면 소리가 난다
+for(const n of['touchend','pointerup'])document.addEventListener(n,()=>{if(ac)audio()},true);
 document.addEventListener('click',e=>{audio();if(e.target.closest('button:not([data-k])'))sfx('tap')},true);
 document.addEventListener('pointerdown',e=>{if(e.target.closest('[data-k],#drive')){audio();sfx('tap')}},true);
 for(const i of['eng','fx'])$(i).addEventListener('change',()=>{audio();sfx('tap')});
@@ -592,7 +603,7 @@ addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;
  const k=ALIAS[e.code]||e.code;if(e.code=='Space'){e.preventDefault();if(!e.repeat)act();return}if(e.code=='KeyC'&&!e.repeat)return nextCam();
  if(/^Key[WASDQERFTGYH]$/.test(k)){e.preventDefault();audio();if(!keys[k])down(k,true)}});
 addEventListener('keyup',e=>{if(e.code=='Space'&&playing&&!paused)e.preventDefault();const k=ALIAS[e.code]||e.code;if(keys[k])down(k,false)});
-addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden){release();ac&&ac.suspend()}else ac&&ac.resume()});
+addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden){release();ac&&ac.suspend().catch(()=>{});quiet&&quiet.pause()}else ac&&ac.resume().catch(()=>{})});
 const ax=(p,n)=>(keys[p]?1:0)-(keys[n]?1:0),vel={a:0,s:0,b:0,up:0};
 const over=()=>where(tip,v1).y-max(floorAt(v1.x,v1.z),FLOOR);
 // 바가지가 땅속으로 너무 들어가면 큰 팔을 살짝 들어 준다
