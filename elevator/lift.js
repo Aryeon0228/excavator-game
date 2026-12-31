@@ -214,6 +214,7 @@ function audio(){loud();if(!spoke&&window.speechSynthesis){spoke=true;try{const 
 const tone=(hz,at,len,g,type='sine',to=out)=>{const t=ac.currentTime+at,o=ac.createOscillator(),q=ac.createGain();o.type=type;o.frequency.value=hz;q.gain.setValueAtTime(0,t);q.gain.linearRampToValueAtTime(g,t+.012);q.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(q).connect(to);o.start(t);o.stop(t+len+.05)};
 const hiss=(at,len,hz,g,q=1)=>{const t=ac.currentTime+at,n=ac.createBufferSource(),f=ac.createBiquadFilter(),v=ac.createGain();n.buffer=noiseBuf;f.type='bandpass';f.frequency.value=hz;f.Q.value=q;v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+len*.2);v.gain.linearRampToValueAtTime(g*.7,t+len*.75);v.gain.linearRampToValueAtTime(0,t+len);n.connect(f).connect(v).connect(out);n.start(t,Math.random()*2,len+.05)};
 function sfx(k,at=0){if(!ac)return;
+ if(k=='bell')for(const a of[0,1])for(const[h,b]of[[784,0],[659,.28]]){tone(h,a+b,.6,.13);tone(h*2,a+b,.3,.03)}
  if(k=='tap')tone(880,0,.12,.12);if(k=='off')tone(523,0,.16,.12);if(k=='pass')tone(660,0,.07,.025);
  if(k=='up'||k=='down')for(const[h,a]of k=='up'?[[1047,0]]:[[1047,0],[784,.34]]){tone(h,a,1.3,.2);tone(h*2,a,.7,.05)}
  if(k=='door'){hiss(at,OPEN,520,.1);tone(150,at,OPEN*.9,.035,'triangle')}if(k=='shut'){hiss(0,.14,240,.3);tone(130,0,.16,.12)}}
@@ -226,7 +227,13 @@ function stepSound(dt){if(!ac)return;const t=ac.currentTime,set=(p,v,k=.15)=>p.s
  if(nextNote<t)nextNote=t+.1;while(nextNote<t+.35){if(opt.music){const bar=floor(beat/8)%4,i=beat%8,c=CHORD[bar],a=nextNote-t;if(i==0)for(const h of c)tone(h/2,a,2.9,.022,'triangle');if(i%2==0||i==5)tone((TUNE[(beat*5+bar)%16]>3?c[0]*2:c[TUNE[(beat*5+bar)%16]])*2,a,.9,.026)}beat++;nextNote+=.42}
  if(t>nextChirp){nextChirp=t+1.6+Math.random()*3;if(under>.6)for(let i=0;i<4;i++)tone(380+i*90+Math.random()*60,i*.09,.09,.03);else if(opt.time<2&&under<.1){const h=2300+Math.random()*900;for(let i=0;i<3;i++)tone(h+(i%2)*240,i*.13,.09,.012)}else if(under<.1)for(let i=0;i<4;i++)tone(3900,i*.07,.045,.006)}}
 let voice=null;const pickVoice=()=>{try{voice=speechSynthesis.getVoices().find(v=>/^ko/i.test(v.lang))||null}catch{}};if(window.speechSynthesis){pickVoice();speechSynthesis.addEventListener&&speechSynthesis.addEventListener('voiceschanged',pickVoice)}
-function talk(s){if(!opt.talk||opt.mute||!opt.vol||!spoke||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s);u.lang='ko-KR';if(voice)u.voice=voice;u.rate=.95;u.volume=min(1,opt.vol/70);speechSynthesis.speak(u)}catch{}}
+function talk(s,who){if(tel.on&&!who){tel.next=[s,performance.now()];return}if(!opt.talk||opt.mute||!opt.vol||!spoke||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s);u.lang='ko-KR';if(voice)u.voice=voice;u.rate=.95;if(who)u.pitch=1.2;u.volume=min(1,opt.vol/70);speechSynthesis.speak(u)}catch{}}
+// 비상벨: 벨이 울리고 관리실이 대답한다. 대사는 늘 같은 순서로 나온다
+const LINES=[()=>'네, 관리실입니다. 엘리베이터는 안전해요. 걱정하지 마세요.',()=>`네, 관리실입니다. 지금 ${full(lift.f)}${lift.st=='move'?'을 지나고 있어요.':'에 있어요.'}`,()=>'네, 관리실입니다. 7층에 오리 수영장이 있어요. 구경해 보세요.',()=>'네, 관리실입니다. 창밖을 보면 도시가 다 보여요. 즐겁게 타세요.',()=>'네, 관리실입니다. 진짜 엘리베이터에서는 도움이 필요할 때만 눌러 주세요.'];
+const tel={on:false,i:0,next:null};
+function bell(){audio();if(tel.on)return;tel.on=true;tel.next=null;window.speechSynthesis&&speechSynthesis.cancel();sfx('bell');$('bell').classList.add('lit');$('line').textContent='벨이 울리고 있어요';$('tel').hidden=false;
+ setTimeout(()=>{const s=LINES[tel.i++%LINES.length]();$('line').textContent=s;talk(s,true);const t=performance.now(),end=()=>{const d=performance.now()-t;if(d<11000&&window.speechSynthesis&&speechSynthesis.speaking){setTimeout(end,300);return}
+  tel.on=false;$('bell').classList.remove('lit');$('tel').hidden=true;const n=tel.next;if(n&&performance.now()-n[1]<4000)talk(n[0])};setTimeout(end,5000)},2200)}
 
 /* ---------- 둘러보기 ---------- */
 let view='door',yaw=36*D2R,pit=2*D2R,tyaw=yaw,tpit=pit,camOut=0,ovw=0,wv=0,oYaw=28*D2R,oPit=3*D2R,toYaw=oYaw,toPit=oPit,drag=null;
@@ -275,6 +282,7 @@ keyB.forEach((b,f)=>{b.addEventListener('pointerdown',e=>{e.preventDefault();cal
 $('open').addEventListener('pointerdown',e=>{e.preventDefault();audio();sfx('tap');lift.hold=true;$('open').classList.add('lit');$('open').setPointerCapture(e.pointerId);if(lift.st=='idle'||lift.st=='open')openDoor()});
 const letGo=()=>{lift.hold=false;$('open').classList.remove('lit')};for(const n of['pointerup','pointercancel','lostpointercapture'])$('open').addEventListener(n,letGo);addEventListener('blur',letGo);
 $('open').addEventListener('click',e=>{if(!e.detail){audio();openDoor()}});
+$('bell').addEventListener('pointerdown',e=>{e.preventDefault();bell()});$('bell').addEventListener('click',e=>{if(!e.detail)bell()});
 $('close').addEventListener('click',()=>{audio();sfx('tap');closeDoor()});
 $('step').addEventListener('click',()=>{audio();sfx('tap');lift.out=!lift.out;if(lift.out){const y=0;tyaw=y+2*PI*Math.round((yaw-y)/(2*PI));tpit=-.08}else{lift.wait=5;look('door')}ui()});
 document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{audio();sfx('tap');look(b.dataset.v)}));
