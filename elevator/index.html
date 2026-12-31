@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <title>유리 엘리베이터</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<link rel="stylesheet" href="fonts.css?v=3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="포크레인">
+<meta name="theme-color" content="#a9d3e8">
+<link rel="apple-touch-icon" href="../icon.png?v=1">
+<link rel="icon" type="image/png" href="../icon.png?v=1">
+<link rel="stylesheet" href="fonts.css?v=4">
 <style>
 :root{color-scheme:light;--panel:#fff;--ink:#24211a;--sub:#5d574a;--line:#d8d3c6;--soft:#f2efe6;--main:#ffc21a;--main-h:#f2b200;--pick:#fff0c2}
 *{box-sizing:border-box;min-width:0}
@@ -54,8 +61,9 @@ body.deco #cop,body.deco #say,body.deco #views,body.deco #top{visibility:hidden}
 #strip{display:flex;gap:8px;overflow-x:auto;height:120px;touch-action:pan-x;-webkit-overflow-scrolling:touch}
 .it{flex:none;width:104px;height:112px;flex-direction:column;gap:0;padding:4px;font-size:14px}.it img{width:76px;height:76px;pointer-events:none}
 #strip.colors{gap:24px;align-items:center}.sw{flex:none}.sw>div{display:flex;gap:8px;padding:2px}.sw button{min-width:48px}.sw button[aria-pressed]{width:48px;padding:0;border:1px solid #0003;border-radius:50%}.sw button[aria-pressed=true]{outline:3px solid #b98700;outline-offset:-1px}
+#kmsg{margin:8px 0;font-size:15px}.offline{margin:0;text-align:center}
 .shade{position:fixed;inset:0;background:#1a170f80;z-index:5}
-#menu{position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:24px;display:grid;gap:16px}
+#menu{position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:20px 24px;display:grid;gap:11px}
 #menu label{display:grid;gap:4px}#menu input{width:100%;height:44px;accent-color:#b98700}
 .lab{font-size:14px;color:var(--sub);margin-bottom:8px}.row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 #fail{padding:32px}
@@ -88,14 +96,18 @@ body.deco #cop,body.deco #say,body.deco #views,body.deco #top{visibility:hidden}
   <label for="vol">소리 크기<input type="range" id="vol" min="0" max="100"></label>
   <div><p class="lab">안내 말소리</p><div class="row" role="radiogroup" aria-label="안내 말소리"><button role="radio" data-o="talk" data-b="1">켜기</button><button role="radio" data-o="talk" data-b="0">끄기</button></div></div>
   <div><p class="lab">음악</p><div class="row" role="radiogroup" aria-label="음악"><button role="radio" data-o="music" data-b="1">켜기</button><button role="radio" data-o="music" data-b="0">끄기</button></div></div>
+  <div><p class="lab">꾸민 방</p><div class="row" id="krow"><button id="ksave"><span data-i="save"></span>보관하기</button><button id="kload"><span data-i="folder_open"></span>불러오기</button></div><p id="kmsg" role="status" hidden></p><div class="row" id="kask" hidden><button id="kno">취소</button><button id="kyes" class="main">바꾸기</button></div><input type="file" id="kfile" accept=".json,application/json" hidden></div>
   <a class="btn" href="../"><span data-i="front_loader"></span>포크레인 작업장으로 가기</a>
+  <p class="offline lab" hidden>인터넷 없이도 할 수 있어요</p>
   <button id="resume" class="main"><span data-i="play_arrow"></span>계속 타기</button>
 </section>
-<script src="icons.js?v=3"></script>
+<script src="icons.js?v=4"></script>
 <script src="../three.min.js"></script>
 <script src="rooms.js?v=1"></script>
 <script src="items.js?v=1"></script>
 <script src="deco.js?v=1"></script>
 <script src="lift.js?v=5"></script>
+<script src="keep.js?v=1"></script>
+<script src="../app.js?v=1"></script>
 </body>
 </html>
