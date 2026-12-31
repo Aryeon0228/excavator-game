@@ -251,13 +251,16 @@ function size(){const w=innerWidth,h=innerHeight;gl.setSize(w,h,false);camera.as
 addEventListener('resize',size);
 
 /* ---------- 화면 ---------- */
-$('keys').innerHTML=[...Array(6)].map((_,r)=>FLOORS.slice((5-r)*4,(5-r)*4+4).map((f,i)=>`<button data-f="${(5-r)*4+i}" aria-label="${full((5-r)*4+i)} ${f[1]}">${f[0]}</button>`).join('')).join('');
+// 숫자 아래 점자: 수표 다음에 숫자, 지하는 앞에 b
+const DOT={'#':[3,4,5,6],B:[1,2],R:[1,2,3,5],1:[1],2:[1,2],3:[1,4],4:[1,4,5],5:[1,5],6:[1,2,4],7:[1,2,4,5],8:[1,2,5],9:[2,4],0:[2,4,5]};
+const dots=t=>{const c=[...t.replace(/^(\D?)(?=\d)/,'$1#')],w=c.length*9-3;return`<svg viewBox="0 0 ${w} 11" width="${w*7/11}" aria-hidden="true">${c.map((k,i)=>DOT[k].map(d=>`<circle cx="${i*9+1.2+(d>3?3.6:0)}" cy="${1.4+(d-1)%3*4}" r="1.2"/>`).join('')).join('')}</svg>`};
+$('keys').innerHTML=[...Array(6)].map((_,r)=>FLOORS.slice((5-r)*4,(5-r)*4+4).map((f,i)=>`<button data-f="${(5-r)*4+i}" aria-label="${full((5-r)*4+i)} ${f[1]}">${f[0]}${dots(f[0])}</button>`).join('')).join('');
 const phone=matchMedia('(max-width:639px),(max-height:500px)');
 // 여섯 칸짜리 판에서도 아래쪽이 낮은 층이 되도록 순서를 다시 놓는다
 function order(){const n=phone.matches?6:4;document.querySelectorAll('#keys button').forEach(b=>{const f=+b.dataset.f;b.style.order=(N/n-1-floor(f/n))*n+f%n})}phone.addEventListener('change',()=>{order();size()});order();
 const keyB=[...document.querySelectorAll('#keys button')].sort((a,b)=>a.dataset.f-b.dataset.f);
 function ui(){const L=lift,[lab,name]=FLOORS[L.f],d=L.st=='move'?L.dir:L.calls.size?pick():0;
- keyB.forEach((b,f)=>{b.classList.toggle('lit',L.calls.has(f));b.setAttribute('aria-pressed',L.calls.has(f));b.classList.toggle('here',L.f==f)});
+ keyB.forEach((b,f)=>{b.classList.toggle('lit',L.calls.has(f));b.setAttribute('aria-pressed',L.calls.has(f))});
  $('num').textContent=lab;$('up').classList.toggle('on',d>0);$('dn').classList.toggle('on',d<0);$('led').setAttribute('aria-label',`지금 ${full(L.f)}${d>0?', 올라가는 중':d<0?', 내려가는 중':''}`);
  $('where').textContent=`${full(L.f)} ${name}`;
  $('hint').textContent=L.st=='move'?(L.dir>0?'올라가고 있어요':'내려가고 있어요'):L.st=='open'?(L.out?'화면을 밀어 둘러보세요':'문이 열렸어요'):L.st=='opening'?'문이 열리고 있어요':L.st=='closing'?'문이 닫히고 있어요':'가고 싶은 층을 눌러 주세요';
