@@ -114,3 +114,34 @@ for(const q of[-1,1]){const ry=q*.42,rx=-.42,rz=q*.2,C=V(q*.178,.083,.315),E=new
 // 머리 위 까만 끈 고리
 k.add(new THREE.TorusGeometry(.024,.0085,8,20),'#24222a',0,1.018,.01,.25,[1,.9,1.5],-.25);
 return k}
+// 오래 안고 자서 납작하고 길어진 토끼 베개. 앞은 하얗고 뒤는 연한 회색이며, 옆에 달린 까만 상표가 닳아서 해졌다
+function pillowKit(k){
+const{V,mix,rnd,push}=plushTools(k,31,'#fff',['#fff'],['#fff']),A=.72,B=.31,LEAN=-.5,ink='#3b3638';
+const c0=Math.cos(LEAN),s0=Math.sin(LEAN),turn=(p,m=0)=>V(p.x,p.y*c0-p.z*s0+m,p.y*s0+p.z*c0),UP=B*c0+.035;
+// 눌린 자리와 주름
+const bump=(u,v)=>.35*Math.sin(u*3.1+v*1.7+.6)+.3*Math.sin(u*5.3-v*2.9+2)+.2*Math.cos(v*4.6+u*1.2),fold=(u,v)=>{let w=0;for(const[x,y,a,f]of[[-1,1,-.62,13],[1,1,.6,12],[-1,-1,.55,14],[1,-1,-.6,13]]){const dx=(u-x)*A/B,dy=v-y,d=Math.hypot(dx,dy),g=Math.atan2(dy,dx*-x)-a*-x;w+=Math.sin(g*f+d*2)*Math.exp(-(((d-.42)/.34)**2))}
+ for(const[x,h]of[[-.62,.8],[-.2,1],[.33,.7],[.7,.9]])w+=h*Math.exp(-(((u-x-(v+1)*.09)/.035)**2)-(((v+.86)/.2)**2));return w};
+const edge=(u,v)=>[u*A*(1-.035*(1-v*v)+.006*Math.sin(v*7+u)),v*B*(1-.075*(1-u*u)+.012*Math.sin(u*6+v))-.012*Math.cos(u*2.2)];
+const thick=(u,v)=>Math.pow(Math.max(0,(1-u**4)*(1-v**4)),.5)*(.062+.014*bump(u,v)+.007*fold(u,v)),at=(u,v,q)=>{const[x,y]=edge(u,v);return V(x,y,q*(thick(u,v)+.002)+.02*Math.sin(u*2.4+.5)*(1-v*v*.3))};
+const nor=(u,v,q)=>{const e=.012,a=at(Math.min(1,u+e),v,q).sub(at(Math.max(-1,u-e),v,q)),b=at(u,Math.min(1,v+e),q).sub(at(u,Math.max(-1,v-e),q));return a.cross(b).multiplyScalar(q).normalize()};
+const tint=(q,s)=>{const a=new THREE.Color(q>0?'#f8f6f1':'#cdd3dd'),b=new THREE.Color(q>0?'#cfccc9':'#a3abb9');return'#'+a.lerp(b,Math.round(Math.min(1,Math.max(0,s))*12)/12).getHexString()};
+const N=84,M=40;for(const q of[1,-1])for(let j=0;j<M;j++)for(let i=0;i<N;i++){const U=[-1+2*i/N,-1+2*(i+1)/N],W=[-1+2*j/M,-1+2*(j+1)/M],P=[[U[0],W[0]],[U[1],W[0]],[U[1],W[1]],[U[0],W[1]]];for(const e of q>0?[0,1,2,0,2,3]:[0,2,1,0,3,2]){const[u,v]=P[e],n=nor(u,v,q);push(turn(at(u,v,q),UP),turn(n),tint(q,.1-fold(u,v)*.24-bump(u,v)*.1+Math.max(0,.18-n.y*.2)*.35+Math.max(Math.abs(u)**14,Math.abs(v)**10)*.4))}}
+// 양면이 다 보이는 얇은 조각
+const quad=(a,b,c,d,col)=>{const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize(),m=n.clone().negate(),P=[a,b,c,d].map(p=>turn(p,UP));for(const e of[0,1,2,0,2,3])push(P[e],turn(n),col);for(const e of[0,2,1,0,3,2])push(P[e],turn(m),col)};
+// 아래쪽 회색 단과 지퍼 줄
+for(let i=0;i<60;i++){const a=-.97+i/60*1.94,b=-.97+(i+1)/60*1.94,p=at(a,-1,1),r=at(b,-1,1),o=(t,h,z)=>V(t.x,t.y-h,t.z+z);quad(o(p,.022,.006),o(r,.022,.006),o(r,-.006,.012),o(p,-.006,.012),'#b7bdc9');quad(o(p,.028,.005),o(r,.028,.005),o(r,.021,.0065),o(p,.021,.0065),'#4d4c56')}
+// 손으로 그린 듯한 토끼 선. 굵기가 조금씩 다르다
+const uv=(x,y)=>[(x-382)/317,(221-y)/166],draw=(pts,w,fine)=>{const C=new THREE.CatmullRomCurve3(pts.map(([x,y])=>V(...uv(x,y),0)),false,'centripetal'),n=fine||pts.length*7,Q=C.getPoints(n).map(p=>{const q=at(p.x,p.y,1);return q.addScaledVector(nor(p.x,p.y,1),.0035)});let L=null;
+ for(let i=0;i<=n;i++){const a=Q[Math.max(0,i-1)],b=Q[Math.min(n,i+1)],dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1,h=w*(1+(fine?0:.24*Math.sin(i*.16+pts[0][0])+.1*Math.sin(i*.43))),s=V(-dy/l*h,dx/l*h,0),e=[Q[i].clone().sub(s),Q[i].clone().add(s)];if(L){const m=turn(V(0,.2,1).normalize());for(const p of[L[0],e[0],e[1],L[0],e[1],L[1]])push(turn(p,UP),m,ink)}L=e}};
+const w=.0056;draw([[265,372],[272,362],[285,345],[298,329],[305,319]],w);draw([[305,319],[298,306],[284,294],[258,270],[232,242],[206,205],[191,165],[186,135],[193,115],[211,109],[237,118],[266,140],[291,166],[313,202],[330,240],[339,270],[342,295]],w);draw([[342,295],[365,289],[390,286],[415,287],[431,291]],w*.85);draw([[430,292],[433,255],[440,215],[455,175],[476,146],[506,125],[540,112],[562,111],[573,125],[575,155],[567,190],[548,225],[520,258],[490,290],[470,318]],w);draw([[470,318],[476,332],[486,350],[498,372]],w);
+draw([[368,352],[374,358],[380,360],[386,358],[392,352]],.0045,10);draw([[380,360],[380,368]],.0042,4);draw([[372,370],[380,367],[388,370]],.0038,8);
+// 귀 위에 비스듬히 쓴 글씨
+const word=[[[[0,0],[0,14]],[[0,14],[6,13],[6,8],[0,7.5],[7,6],[7,1],[0,0]]],[[[0,9],[1,2],[4,0],[7,3],[7.5,9]],[[7.5,9],[8,0]]],[[[0,0],[0,9]],[[0,6],[4,9],[7,7],[7,0]]],[[[0,0],[0,9]],[[0,6],[4,9],[7,7],[7,0]]],[[[0,9],[4,3]],[[8,10],[4,3],[0,-5]]]];
+word.forEach((ch,i)=>{const t=i/4,ox=469+t*41,oy=139-t*22-Math.sin(t*3)*3,g=.62-t*.28,c=Math.cos(g),s=Math.sin(g);for(const l of ch)draw(l.map(([x,y])=>[ox+(x*c-y*s)*.98,oy-(x*s+y*c)*.98]),.0024,l.length>3?14:4)});
+// 만지작거려 해진 상표: 색이 바래고 끝이 일어나 실이 풀렸다
+{const y0=-.5*B,X=edge(1,-.5)[0]-.012,R=9,C=8,len=Array.from({length:R+1},(_,i)=>.078+rnd()*.022-(i==2||i==6?.02:0)-(i==9?.012:0)),f=(i,j)=>{const t=j/C,v=i/R-.5;return V(X+len[i]*t,y0+v*.092*(1-.1*t)+Math.sin(t*3+v*2)*.006,.012+Math.sin(t*2.6+v*3.4)*.02*t+Math.sin(v*9)*.006*t)};
+ const base=['#37343b','#3f3c44','#47434b','#524e56','#625d64'];for(let i=0;i<R;i++)for(let j=0;j<C;j++)quad(f(i,j),f(i,j+1),f(i+1,j+1),f(i+1,j),base[Math.min(4,Math.max(0,(j/C*3.4+rnd()*1.3)|0))]);
+ // 거의 지워진 하얀 글자 자국
+ const mk=(a,b,c,d)=>{const g=(x,y,o)=>{const i=Math.min(R-1,x|0),j=Math.min(C-1,y|0),p=f(i,j).lerp(f(i+1,j),x-i),q=f(i,j+1).lerp(f(i+1,j+1),x-i);p.lerp(q,y-j);p.z+=o;return p};for(const o of[.0025,-.0025])quad(g(a,b,o),g(a,b+.55,o),g(c,d+.55,o),g(c,d,o),'#a8a3a6')};mk(3,1.6,5.8,1.7);mk(3.1,3,4.3,3.5);mk(5,3.4,5.9,3.1);mk(3.2,4.9,4.6,5);
+ for(let n=0;n<17;n++){const i=(rnd()*R)|0,p=f(i,C).lerp(f(i+1,C),rnd()),a=(rnd()-.5)*1.7,l=.018+rnd()*.045,z=(rnd()-.4)*.03;let q=p;for(let j=1;j<=5;j++){const t=j/5,e=V(p.x-.004+Math.cos(a+t*(rnd()-.5))*l*t,p.y+Math.sin(a)*l*t-t*t*.014,p.z+z*t);quad(q,e,V(e.x,e.y+.0028,e.z),V(q.x,q.y+.0028,q.z),n%3?'#5a565d':'#857f84');q=e}}}
+return k}
