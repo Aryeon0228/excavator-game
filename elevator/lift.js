@@ -218,7 +218,7 @@ const tone=(hz,at,len,g,type='sine',to=out)=>{const t=ac.currentTime+at,o=ac.cre
 const hiss=(at,len,hz,g,q=1)=>{const t=ac.currentTime+at,n=ac.createBufferSource(),f=ac.createBiquadFilter(),v=ac.createGain();n.buffer=noiseBuf;f.type='bandpass';f.frequency.value=hz;f.Q.value=q;v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+len*.2);v.gain.linearRampToValueAtTime(g*.7,t+len*.75);v.gain.linearRampToValueAtTime(0,t+len);n.connect(f).connect(v).connect(out);n.start(t,Math.random()*2,len+.05)};
 function sfx(k,at=0){if(!ac)return;
  if(k=='zip')for(let i=0;i<30;i++)hiss(i*.05,.045,1500+i*55,.05,2.5);if(k=='flop'){hiss(0,.5,420,.16,.6);hiss(.25,.45,300,.12,.6)}if(k=='land'){hiss(0,.2,220,.22,.7);tone(120,0,.14,.07)}
- if(k=='rub'){const r=Math.random();hiss(0,.05+r*.04,2100+r*1500,.085,.9);hiss(.012,.03,5200+r*1200,.03,1.4)}
+ if(k=='rub'){const r=Math.random();hiss(0,.1+r*.05,1150+r*650,.05,.9)}
  if(k=='bell')for(const a of[0,1])for(const[h,b]of[[784,0],[659,.28]]){tone(h,a+b,.6,.13);tone(h*2,a+b,.3,.03)}
  if(k=='put'){tone(620,0,.12,.13);tone(930,.07,.2,.1)}if(k=='tap')tone(880,0,.12,.12);if(k=='off')tone(523,0,.16,.12);if(k=='pass')tone(660,0,.07,.025);
  if(k=='up'||k=='down')for(const[h,a]of k=='up'?[[1047,0]]:[[1047,0],[784,.34]]){tone(h,a,1.3,.2);tone(h*2,a,.7,.05)}
