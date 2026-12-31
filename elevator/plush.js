@@ -50,3 +50,30 @@ for(const q of[-1,1]){const L=.45,p0=V(q*.31,.82,.05),d=V(q*.5,-.86,.14).normali
 // 발가락이 셋인 갈색 발
 for(const q of[-1,1]){const x=q*.25,z=.33;k.ball(x,.075,z-.04,.1,'#875029',.95,.72,1.05);for(const t of[-1,0,1])k.ball(x+q*.03+t*.066,.078+(t?0:.008),z+.065-(t?.018:0),.05,'#8f5830',.86,1.05,1.15)}
 return k}
+// 긴 털이 늘어진 회색 곰돌이. 다리를 뻗고 앉아 있고, 주둥이는 하얗고 입을 살짝 벌렸다
+function teddyKit(k){
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,V=(x,y,z)=>new THREE.Vector3(x,y,z),mix=(a,b,t)=>a+(b-a)*t,DOWN=V(0,-1,0);
+const C={},push=(p,n,c)=>{const q=C[c]||(C[c]=new THREE.Color(c)),l=Math.min(1,.78+.2*n.y+.1*n.z+.05*n.x);k.p.push(p.x+k.o[0],Math.max(.006,p.y)+k.o[1],p.z+k.o[2]);k.n.push(n.x,n.y,n.z);k.c.push(q.r*l,q.g*l,q.b*l)};
+const SKIN='#aaa199',ROOT=['#a59c94','#9a9189','#aea59c'],TIP=['#dcd4ca','#cec6bc','#e7e0d6','#c4bbb2'],R2=['#958c85','#8c837c','#9d948c'],T2=['#c9c0b7','#bbb2a9','#d3cbc1'];
+// 털은 살에서 조금 뜬 다음 flow 쪽으로 눕는다
+const lock=(p,n,flow,len,wide=.0105,R=ROOT,T=TIP)=>{const f=flow.clone().addScaledVector(n,-flow.dot(n));const s=n.clone().cross(f.lengthSq()>.01?f:V(1,0,0)).normalize(),d=n.clone().multiplyScalar(.42+rnd()*.3).addScaledVector(f,.55+rnd()*.35).addScaledVector(s,(rnd()-.5)*1.1),tip=p.clone().addScaledVector(d,len*(.75+rnd()*.5)),r=R[rnd()*R.length|0],t=T[rnd()*T.length|0],m=n.clone().addScaledVector(s,(rnd()-.5)*.7).normalize();
+ const a=p.clone().addScaledVector(s,wide),b=p.clone().addScaledVector(s,-wide),c=p.clone().addScaledVector(n,wide*1.1);for(const[x,y]of[[a,c],[c,b],[b,a]]){push(x,m,r);push(y,m,r);push(tip,m,t)}};
+const blob=(c,r,num,len,{skip,flow=DOWN,col=SKIN,wide,R,T}={})=>{k.ball(c[0],c[1],c[2],1,col,...r);for(let i=0;i<num;i++){const y=rnd()*2-1,a=rnd()*6.2832,q=Math.sqrt(1-y*y),u=V(Math.cos(a)*q,y,Math.sin(a)*q),p=V(c[0]+u.x*r[0],c[1]+u.y*r[1],c[2]+u.z*r[2]);if(skip&&skip(p))continue;lock(p,V(u.x/r[0],u.y/r[1],u.z/r[2]).normalize(),typeof flow=='function'?flow(p):flow,len,wide,R,T)}};
+// 팔과 다리: 양 끝이 둥근 통
+const limb=(a,b,r0,r1,num,len)=>{const A=V(...a),d=V(...b).sub(A),L=d.length();d.normalize();const u=d.clone().cross(V(0,0,1).addScaledVector(d,-d.z).lengthSq()>.05?V(0,0,1):V(0,1,0)).normalize(),w=d.clone().cross(u),rad=t=>{const r=mix(r0,r1,t),e=Math.min(t*L,(1-t)*L);return e<r?r*Math.sqrt(Math.max(0,1-(1-e/r)**2)):r};
+ const pt=(t,g)=>A.clone().addScaledVector(d,t*L).addScaledVector(u,Math.cos(g)*rad(t)).addScaledVector(w,Math.sin(g)*rad(t)),nn=(t,g)=>{const r=mix(r0,r1,t),x=t*L<r?-(1-t*L/r):(1-t)*L<r?1-(1-t)*L/r:0;return u.clone().multiplyScalar(Math.cos(g)).addScaledVector(w,Math.sin(g)).multiplyScalar(Math.sqrt(1-x*x)).addScaledVector(d,x).normalize()};
+ const M=16,N=16;for(let j=0;j<M;j++)for(let i=0;i<N;i++){const g=i/N*6.2832,h=(i+1)/N*6.2832,q=[[j/M,g],[j/M,h],[(j+1)/M,h],[(j+1)/M,g]];for(const e of[0,1,2,0,2,3])push(pt(...q[e]),nn(...q[e]),SKIN)}
+ const flow=d.clone().multiplyScalar(.8).add(V(0,-.45,0));for(let i=0;i<num;i++){const t=rnd(),g=rnd()*6.2832;lock(pt(t,g),nn(t,g),flow,len)}};
+const H=[0,1.05,.03],E=[.08,1.14],near=(p,x,y,r)=>p.z>.12&&Math.hypot(p.x-x,p.y-y)<r;
+blob([0,.38,-.02],[.3,.39,.25],1400,.09,{col:'#988f87',R:R2,T:T2});blob([0,.72,0],[.2,.17,.17],460,.085,{col:'#988f87',R:R2,T:T2});
+for(const q of[-1,1]){limb([q*.15,.79,.03],[q*.52,.24,.3],.1,.135,760,.085);limb([q*.16,.145,.02],[q*.33,.14,.72],.15,.135,760,.085);blob([q*.335,.17,.7],[.13,.16,.1],420,.07)}
+// 머리털은 얼굴 가운데에서 바깥으로 눕는다
+blob(H,[.285,.285,.26],1500,.075,{skip:p=>near(p,0,.965,.125)||near(p,E[0],E[1]+.01,.052)||near(p,-E[0],E[1]+.01,.052),flow:p=>V(p.x*3,(p.y-1.06)*3,-.5).normalize()});
+for(const q of[-1,1]){blob([q*.285,1.285,-.01],[.125,.125,.07],460,.062,{flow:p=>V(p.x-q*.2,p.y-1.24,0).normalize()});k.ball(q*.285,1.28,.036,.082,'#8d8580',1,1,.45)}
+// 주둥이, 코, 벌린 입
+const CR=['#ddd6c7','#e6e0d3'],CT=['#f3efe5','#ece7da','#f8f5ec'];
+blob([0,.965,.265],[.138,.125,.125],520,.017,{col:'#e4ddcf',wide:.006,R:CR,T:CT,skip:p=>p.y<.875});
+for(let i=-8;i<=8;i++){const t=i/8;k.ball(t*.083,.866+t*t*.03,.285+.085*Math.sqrt(1-t*t*.8),.017,'#5f544a',1,mix(1,.45,t*t),.8)}k.ball(0,.855,.335,.04,'#a98a7c',1.1,.3,.8);blob([0,.832,.272],[.08,.036,.092],140,.014,{col:'#e4ddcf',wide:.006,R:CR,T:CT});
+k.ball(0,1.008,.372,.068,'#675b50',1,.75,.5).ball(-.02,1.028,.398,.014,'#8b7f73',1.5,.6,.4);
+for(const q of[-1,1])k.ball(q*E[0],E[1],.279,.032,'#1b191a').ball(q*E[0]+.01,E[1]+.013,.306,.009,'#fff');
+return k}

@@ -21,6 +21,7 @@ tree:['나무','f',k=>tree(k,0,0,1.25)],
 piano:['피아노','f',k=>{k.box(0,0,-.1,1.7,1.25,.5,'#3a3230').box(0,.68,.28,1.7,.1,.4,'#3a3230').box(0,.78,.3,1.56,.04,.3,'#fff');for(let i=0;i<13;i++)i%7!=2&&i%7!=6&&k.box(-.7+i*.115,.81,.23,.05,.03,.16,'#201c18');k.box(0,0,1,.8,.45,.35,'#a8443c')}],
 tank:['어항','f',k=>{k.box(0,0,0,1.4,.6,.6,'#8a5f3c').box(0,.6,0,1.36,.8,.56,'#9adcf0').box(0,.6,0,1.38,.08,.58,'#e8d9ae').box(0,1.38,0,1.4,.06,.6,'#55595d');[['#ff8a3c',-.35,1.05],['#f7cf45',.3,.95],['#e4574f',.05,1.22]].forEach(([c,x,y])=>k.ball(x,y,.29,.1,c,1.4,.9,.3).add(new THREE.ConeGeometry(.08,.13,3),c,x-.17,y,.29,0,[1,1,.4],0,-Math.PI/2));k.box(.5,.66,.27,.05,.35,.03,'#4fa04c').box(-.55,.66,.27,.05,.45,.03,'#4fa04c')}],
 owl:['부엉이','t',owlKit],
+teddy:['곰돌이','t',teddyKit],
 duck:['오리','t',k=>duckKit(k,0,0,0,.8)],
 tube:['튜브 오리','t',k=>{k.tor(0,.24,0,.62,.24,'#f4f7f8',Math.PI/2);for(let i=0;i<6;i++){const a=i*Math.PI/3;k.ball(Math.cos(a)*.62,.4,Math.sin(a)*.62,.13,'#f08fb4',1,.7,1)}duckKit(k,0,.12,0,.62)},3.4],
 fountain:['오리 분수','t',k=>{k.cyl(0,0,0,1.15,.4,'#f4f1ea',1.25,40).cyl(0,.32,0,1.08,.1,'#5bbde0',1.08,40).cyl(0,.4,0,.2,.25,'#fff',.3);duckKit(k,0,.6,0,.75);for(let i=0;i<8;i++){const a=i*Math.PI/4;for(let j=0;j<6;j++){const t=j/5;k.ball(Math.cos(a)*(.08+t*.75),1.75+t*.95-t*t*2.2,Math.sin(a)*(.08+t*.75),.045+.015*t,'#c4ecf8')}}}],
@@ -107,7 +108,7 @@ const ROOMS=[
 ['56','음악 방','#eadff2','#9a7450','piano -4.6 -8.2 0 1.35,drum -1.8 -8.4 0 1.35,drum -.4 -7.6,piano 1.2 -7.8 -20,rug -2 -6 0 1.35,chair -3 -5.8 20,cat -.6 -5.6 -20,heart -2 2.7'],
 ['57','물고기 방','#cbe6f0','#7fa9bd','tank -4.8 -8.6 0 1.35,tank -1.8 -8.8 0 1.35,tank 1 -8.6 0 1.35,tank -3.6 -6.2,cat -1.4 -6 0,tank .8 -6.2,window -3.3 2.7'],
 ['58','장난감 나라','#ffeab8','#d8b088','train -4.4 -8.4 0 1.35,excav -1 -8.2 30,bear .8 -8.4 0 1.35,robot 2 -7.2 -20,blocks -5.4 -6.4,ball -3.8 -6,plane -1.8 -6 20,dino .6 -6 -30 .75,duck 1.7 -5.6 -30 .75,balloon -5.9 -8.8,rainbow -1.8 2.6'],
-['59','우리 집','#fff0c4','#bb8e60','bed -5.6 -8.2,fountain -1.4 -8.1,tube 1.3 -8.4,excav 1.4 -6 -30,duck -3.2 -8.8,lift -5.6 -5.6 20 .75,owl -3.5 -5.2 12,train -2.8 -6.9 0,rug -1.2 -6 0 1.35,duck -.4 -5.8 -20 .75,duckpic -5 2.4,window -2.6 2.5,star -.6 2.9,clock 1.2 2.6'],
+['59','우리 집','#fff0c4','#bb8e60','bed -5.6 -8.2,fountain -1.4 -8.1,tube 1.3 -8.4,excav 1.4 -6 -30,duck -3.2 -8.8,lift -5.6 -5.6 20 .75,owl -3.5 -5.2 12,teddy -1.7 -5.6,train -2.8 -6.9 0,rug -1.2 -6 0 1.35,duck -.4 -5.8 -20 .75,duckpic -5 2.4,window -2.6 2.5,star -.6 2.9,clock 1.2 2.6'],
 ['60','구름 전망대','#c9e4f6','#eef4f8','umbrella -4.6 -7.6 0 1.35,chair -5.2 -6.4 20,chair -3.8 -6.4 -20,umbrella .4 -7.6 0 1.35,chair -.2 -6.4 20,chair 1.2 -6.4 -20,plant -6 -9,plant 2 -9,moon -2 -8.6,cloud -4.8 2.9,cloud -2 3,cloud .8 2.9']
 ];
 FLOORS.splice(FLOORS.length-1,0,...ROOMS.map(([a,b,w,f,s])=>[a,b,w,f,null,list(s)]));
