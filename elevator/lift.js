@@ -325,7 +325,7 @@ let last=0;const tick=t=>{requestAnimationFrame(tick);const dt=min(.05,(t-last)/
 size();ui();document.fonts&&document.fonts.load('40px "Game Title"','0').then(()=>{ledF='';ui()},()=>{});requestAnimationFrame(tick);
 // 가족과 인형의 이름은 열쇠가 있는 기기에서만 풀린다
 (async()=>{let key=(location.hash.match(/^#s=([\w-]{22})$/)||[])[1];try{if(key)localStorage.setItem('duck-key',key);else key=localStorage.getItem('duck-key')}catch{}if(!key||!window.crypto||!crypto.subtle)return;
- try{const raw=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),q=await fetch('homes.bin?v=2');if(!q.ok)return;const b=await q.arrayBuffer(),k=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']),d=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12))));
+ try{const raw=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),q=await fetch('homes.bin?v=3');if(!q.ok)return;const b=await q.arrayBuffer(),k=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']),d=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12))));
   for(const F of FLOORS)if(d[F[0]])F[1]=d[F[0]];for(const n in d.pet||{})if(ITEMS[n])ITEMS[n][0]=d.pet[n];drawSigns();ui()}catch{}})();
 // 점검용
 window.__lift={lift,deco,get ed(){return ed},opt,call,look,gl,scene,camera,skip(s){for(let t=0;t<s;t+=.02){run(.02);pose();eye(.02);deco.update(.02,lift.y,2)}world(.02);ui();gl.render(scene,camera)},get ac(){return ac},get out(){return out},set yaw(v){tyaw=yaw=v}};
