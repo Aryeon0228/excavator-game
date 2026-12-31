@@ -24,6 +24,8 @@ owl:['부엉이','t',owlKit],
 teddy:['곰돌이','t',teddyKit],
 pengpal:['펭귄 인형','t',pengKit],
 pillow:['토끼 베개','t',pillowKit],
+lionpil:['사자 베개','t',lionPillow],
+lionmat:['사자 낮잠이불','t',lionMat,0,['이불 벗기기','뒤집기','이불 덮기']],
 duck:['오리','t',k=>duckKit(k,0,0,0,.8)],
 tube:['튜브 오리','t',k=>{k.tor(0,.24,0,.62,.24,'#f4f7f8',Math.PI/2);for(let i=0;i<6;i++){const a=i*Math.PI/3;k.ball(Math.cos(a)*.62,.4,Math.sin(a)*.62,.13,'#f08fb4',1,.7,1)}duckKit(k,0,.12,0,.62)},3.4],
 fountain:['오리 분수','t',k=>{k.cyl(0,0,0,1.15,.4,'#f4f1ea',1.25,40).cyl(0,.32,0,1.08,.1,'#5bbde0',1.08,40).cyl(0,.4,0,.2,.25,'#fff',.3);duckKit(k,0,.6,0,.75);for(let i=0;i<8;i++){const a=i*Math.PI/4;for(let j=0;j<6;j++){const t=j/5;k.ball(Math.cos(a)*(.08+t*.75),1.75+t*.95-t*t*2.2,Math.sin(a)*(.08+t*.75),.045+.015*t,'#c4ecf8')}}}],
@@ -105,12 +107,12 @@ const ROOMS=[
 ['51','달나라','#262c50','#7a7f98','moon -4.4 -8 0 1.35,moon .8 -8.4,rocket -1.8 -7.6 0 1.35,robot -3.4 -5.8 20,rabbit 0 -5.8 -20,star -5.6 2.9,star -3 2.6,star -.6 3,star 1.6 2.6'],
 ['52','목욕탕','#d3edf3','#b9d8e0','tub -4.4 -8.2 0 1.35,tub -.6 -8.2 0 1.35,duck -5 -6 30 .75,duck -2.4 -6,duck .4 -6 -30 .75,plant 1.9 -8.8,window -2.5 2.4'],
 ['53','우리 집','#f6e7dc','#b98d62','tv -4.4 -9.4 0,sofa -5.9 -7 90,rug -4 -7.2,plant -6 -9.2,table -.9 -6.6,chair -1.9 -6.6 90,chair .1 -6.6 -90,sink -.6 -9.2,fridge 1.2 -9.1,shelf 2.1 -7 -90,lamp -2.9 -8.8,frame -4.6 2.5,window -.6 2.4'],
-['54','우리 집','#dbe9f3','#b08a60','bed -4.9 -8.2,desk -1.9 -9,chair -1.9 -7.9 180,pengpal -2 -5.1 10,pillow -4.9 -6.55 0,shelf .2 -9.3,closet 1.6 -9.1,car -3 -6 20 .75,robot -.8 -6.2 0 .75,ball .6 -6,rug -1 -6.4 0 1.35,lamp -3.5 -9,rocket 1.8 -6.6,frame -4.9 2.4,star -2 2.8'],
+['54','우리 집','#dbe9f3','#b08a60','bed -4.9 -8.2,desk -1.9 -9,chair -1.9 -7.9 180,pengpal -2 -5.1 10,pillow -4.9 -6.55 0,lionmat .95 -5.55 -6,shelf .2 -9.3,closet 1.6 -9.1,car -3 -6 20 .75,robot -.8 -6.2 0 .75,ball .5 -7.6,rug -1 -6.4 0 1.35,lamp -3.5 -9,rocket 1.8 -7.7,frame -4.9 2.4,star -2 2.8'],
 ['55','공룡 나라','#dcebc4','#a3a56c','dino -4.6 -8 30 1.35,dino -1.6 -8.2 0 1.35,dino 1 -7.8 -30 1.35,dino -3.4 -6 40,dino -.2 -5.8 -20 .75,tree -6 -9.2,tree 2 -9.4'],
 ['56','음악 방','#eadff2','#9a7450','piano -4.6 -8.2 0 1.35,drum -1.8 -8.4 0 1.35,drum -.4 -7.6,piano 1.2 -7.8 -20,rug -2 -6 0 1.35,chair -3 -5.8 20,cat -.6 -5.6 -20,heart -2 2.7'],
 ['57','물고기 방','#cbe6f0','#7fa9bd','tank -4.8 -8.6 0 1.35,tank -1.8 -8.8 0 1.35,tank 1 -8.6 0 1.35,tank -3.6 -6.2,cat -1.4 -6 0,tank .8 -6.2,window -3.3 2.7'],
 ['58','장난감 나라','#ffeab8','#d8b088','train -4.4 -8.4 0 1.35,excav -1 -8.2 30,bear .8 -8.4 0 1.35,robot 2 -7.2 -20,blocks -5.4 -6.4,ball -3.8 -6,plane -1.8 -6 20,dino .6 -6 -30 .75,duck 1.7 -5.6 -30 .75,balloon -5.9 -8.8,rainbow -1.8 2.6'],
-['59','우리 집','#fff0c4','#bb8e60','bed -5.6 -8.2,fountain -1.4 -8.1,tube 1.3 -8.4,excav 1.4 -6 -30,duck -3.2 -8.8,lift -5.6 -5.6 20 .75,owl -3.5 -5.2 12,teddy -1.7 -5.6,train -2.8 -6.9 0,rug -1.2 -6 0 1.35,duck -.4 -5.8 -20 .75,duckpic -5 2.4,window -2.6 2.5,star -.6 2.9,clock 1.2 2.6'],
+['59','우리 집','#fff0c4','#bb8e60','bed -5.6 -8.2,fountain -1.4 -8.1,tube 1.3 -8.4,excav 1.7 -7.3 -30,duck -3.2 -8.8,lift -5.6 -5.6 20 .75,owl -3.5 -5.2 12,teddy -1.7 -5.6,lionpil .05 -6.1 -6,train -2.8 -6.9 0,rug -1.2 -6 0 1.35,duck -2.6 -4.7 0 .75,duckpic -5 2.4,window -2.6 2.5,star -.6 2.9,clock 1.2 2.6'],
 ['60','구름 전망대','#c9e4f6','#eef4f8','umbrella -4.6 -7.6 0 1.35,chair -5.2 -6.4 20,chair -3.8 -6.4 -20,umbrella .4 -7.6 0 1.35,chair -.2 -6.4 20,chair 1.2 -6.4 -20,plant -6 -9,plant 2 -9,moon -2 -8.6,cloud -4.8 2.9,cloud -2 3,cloud .8 2.9']
 ];
 FLOORS.splice(FLOORS.length-1,0,...ROOMS.map(([a,b,w,f,s])=>[a,b,w,f,null,list(s)]));

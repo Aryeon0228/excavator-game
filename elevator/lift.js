@@ -183,7 +183,7 @@ function closeDoor(){lift.out=false;if(lift.st=='open')lift.wait=min(lift.wait,c
 function run(dt){const L=lift;
  if(L.st=='idle'){if(L.calls.size){L.dir=pick();if(!L.dir){L.calls.clear();return}L.st='move';L.to=-1;L.halt=false;talk(L.dir>0?'올라갑니다.':'내려갑니다.');ui()}else L.dir=0}
  else if(L.st=='opening'){L.door=min(1,L.door+dt/OPEN);if(L.door==1){L.st='open';L.wait=5;ui()}}
- else if(L.st=='open'){if(!L.out&&!L.edit&&!L.hold&&(L.wait-=dt)<=0&&camOut<.05){L.st='closing';talk('문이 닫힙니다.');sfx('door');ui()}}
+ else if(L.st=='open'){if(!L.out&&!L.edit&&!deco.feel&&!L.hold&&(L.wait-=dt)<=0&&camOut<.05){L.st='closing';talk('문이 닫힙니다.');sfx('door');ui()}}
  else if(L.st=='closing'){if(L.hold){L.st='opening';sfx('door');return}L.door=max(0,L.door-dt/OPEN);if(!L.door){L.st='idle';sfx('shut');L.dir=L.calls.size?L.dir:0;ui()}}
  else{const a=ACC[opt.speed],c=a*.45,need=brakeD();let to=-1;for(const f of L.calls){const d=(yOf(f)-L.y)*L.dir;if((d>=need-.02||(f==L.to&&d>=0))&&(to<0||d<abs(yOf(to)-L.y)))to=f}
   // 가던 층이 취소되고 앞에 부른 층이 없으면, 부드럽게 설 수 있는 가장 가까운 층에 선다
@@ -217,6 +217,8 @@ function audio(){loud();if(!spoke&&window.speechSynthesis){spoke=true;try{const 
 const tone=(hz,at,len,g,type='sine',to=out)=>{const t=ac.currentTime+at,o=ac.createOscillator(),q=ac.createGain();o.type=type;o.frequency.value=hz;q.gain.setValueAtTime(0,t);q.gain.linearRampToValueAtTime(g,t+.012);q.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(q).connect(to);o.start(t);o.stop(t+len+.05)};
 const hiss=(at,len,hz,g,q=1)=>{const t=ac.currentTime+at,n=ac.createBufferSource(),f=ac.createBiquadFilter(),v=ac.createGain();n.buffer=noiseBuf;f.type='bandpass';f.frequency.value=hz;f.Q.value=q;v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+len*.2);v.gain.linearRampToValueAtTime(g*.7,t+len*.75);v.gain.linearRampToValueAtTime(0,t+len);n.connect(f).connect(v).connect(out);n.start(t,Math.random()*2,len+.05)};
 function sfx(k,at=0){if(!ac)return;
+ if(k=='zip')for(let i=0;i<30;i++)hiss(i*.05,.045,1500+i*55,.05,2.5);if(k=='flop'){hiss(0,.5,420,.16,.6);hiss(.25,.45,300,.12,.6)}if(k=='land'){hiss(0,.2,220,.22,.7);tone(120,0,.14,.07)}
+ if(k=='rub'){const r=Math.random();hiss(0,.05+r*.04,2100+r*1500,.085,.9);hiss(.012,.03,5200+r*1200,.03,1.4)}
  if(k=='bell')for(const a of[0,1])for(const[h,b]of[[784,0],[659,.28]]){tone(h,a+b,.6,.13);tone(h*2,a+b,.3,.03)}
  if(k=='put'){tone(620,0,.12,.13);tone(930,.07,.2,.1)}if(k=='tap')tone(880,0,.12,.12);if(k=='off')tone(523,0,.16,.12);if(k=='pass')tone(660,0,.07,.025);
  if(k=='up'||k=='down')for(const[h,a]of k=='up'?[[1047,0]]:[[1047,0],[784,.34]]){tone(h,a,1.3,.2);tone(h*2,a,.7,.05)}
@@ -245,11 +247,11 @@ let view='door',yaw=36*D2R,pit=2*D2R,tyaw=yaw,tpit=pit,camOut=0,ovw=0,wv=0,oYaw=
 const PRE={door:[36,2],win:[142,-13]};
 function look(v){view=v;if(PRE[v]){let y=PRE[v][0]*D2R;tyaw=y+2*PI*Math.round((yaw-y)/(2*PI));tpit=PRE[v][1]*D2R;if(v=='win')lift.out=false}else{toYaw=28*D2R;toPit=3*D2R}ui()}
 const cv=$('c');
-cv.addEventListener('pointerdown',e=>{audio();if(drag||deco.on)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)});
-cv.addEventListener('pointermove',e=>{if(!drag||drag.id!=e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(view=='out'){toYaw=clamp(toYaw-dx*.005,-80*D2R,80*D2R);toPit=clamp(toPit+dy*.004,-.25,.9)}else{tyaw-=dx*.0045;tpit=clamp(tpit+dy*.0045,-1.25,1.2)}});
-for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(drag&&drag.id==e.pointerId)drag=null});
+cv.addEventListener('pointerdown',e=>{audio();if(drag||deco.on||deco.feel)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,go:0};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag||drag.id!=e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.go+=abs(dx)+abs(dy);if(view=='out'){toYaw=clamp(toYaw-dx*.005,-80*D2R,80*D2R);toPit=clamp(toPit+dy*.004,-.25,.9)}else{tyaw-=dx*.0045;tpit=clamp(tpit+dy*.0045,-1.25,1.2)}});
+for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(!drag||drag.id!=e.pointerId)return;const t=drag;drag=null;if(n=='pointerup'&&t.go<10&&lift.out&&camOut>.95&&view!='out')deco.tap(e,lift.f)});
 const pa=V(),pb=V(),ta=V(),tb=V();
-let ed=0,edIn=false,vx=null,vy=0;const pe=V(),te=V();
+let fe=0,ed=0,edIn=false,vx=null,vy=0;const pe=V(),te=V(),pf=V(),tf=V();
 function eye(dt){const k=1-Math.exp(-dt*7);yaw+=(tyaw-yaw)*k;pit+=(tpit-pit)*k;oYaw+=(toYaw-oYaw)*k;oPit+=(toPit-oPit)*k;
  const o=lift.out?1:0;camOut+=clamp(o-camOut,-dt/1.6,dt/1.6);const w=view=='out'?1:0;ovw+=clamp(w-ovw,-dt/1.4,dt/1.4);
  wv+=((view=='win'?1:0)-wv)*k;const m=smooth(camOut),a=smooth(ovw);
@@ -261,7 +263,9 @@ function eye(dt){const k=1-Math.exp(-dt*7);yaw+=(tyaw-yaw)*k;pit+=(tpit-pit)*k;o
  // 꾸밀 때는 인형의 집처럼 방 앞쪽에서 한눈에 본다
  ed+=clamp((deco.on?1:0)-ed,-dt/1.1,dt/1.1);const q=smooth(ed),z=-4+4.7/(tan(camera.fov*D2R/2)*camera.aspect);if(q){pe.set(-2,lift.y+2.95,max(z,.6));te.set(-2,lift.y+1.1,-7);camera.position.lerp(pe,q);ta.lerp(te,q)}
  if((ed>.4)!=edIn){edIn=ed>.4;for(const o of shaft)o.visible=!edIn;for(const s of signs)s.visible=!edIn}
- camera.lookAt(ta);const w0=innerWidth,h0=innerHeight,s0=w0<640,X=deco.on||s0?0:$('cop').offsetWidth*.5,Y=deco.on?$('sheet').offsetHeight*.5:s0?$('cop').offsetHeight*.42:0;if(vx==null){vx=X;vy=Y}vx+=(X-vx)*k;vy+=(Y-vy)*k;camera.setViewOffset(w0,h0,vx,vy,w0,h0)}
+ // 상표를 만질 때는 코앞까지 다가간다
+ const F=deco.feel;fe+=clamp((F?1:0)-fe,-dt/.9,dt/.9);if(F){pf.copy(F.eye);tf.copy(F.at)}const u=smooth(fe);if(u){camera.position.lerp(pf,u);ta.lerp(tf,u)}
+ camera.lookAt(ta);const w0=innerWidth,h0=innerHeight,s0=w0<640,X=F||deco.on||s0?0:$('cop').offsetWidth*.5,Y=F?0:deco.on?$('sheet').offsetHeight*.5:s0?$('cop').offsetHeight*.42:0;if(vx==null){vx=X;vy=Y}vx+=(X-vx)*k;vy+=(Y-vy)*k;camera.setViewOffset(w0,h0,vx,vy,w0,h0)}
 function size(){const w=innerWidth,h=innerHeight;gl.setSize(w,h,false);camera.aspect=w/h;camera.fov=w>h?62:min(84,2*atan(tan(30*D2R)*h/w)/D2R);
  vx=null;camera.updateProjectionMatrix()}
 addEventListener('resize',size);
@@ -284,7 +288,7 @@ function ui(){const L=lift,[lab,name]=FLOORS[L.f],d=L.st=='move'?L.dir:L.calls.s
  $('num').textContent=lab;$('up').classList.toggle('on',d>0);$('dn').classList.toggle('on',d<0);$('led').setAttribute('aria-label',`지금 ${full(L.f)}${d>0?', 올라가는 중':d<0?', 내려가는 중':''}`);
  $('where').textContent=`${full(L.f)} ${name}`;
  $('hint').textContent=L.st=='move'?(L.dir>0?'올라가고 있어요':'내려가고 있어요'):L.st=='open'?(L.out?'화면을 밀어 둘러보세요':'문이 열렸어요'):L.st=='opening'?'문이 열리고 있어요':L.st=='closing'?'문이 닫히고 있어요':'가고 싶은 층을 눌러 주세요';
- $('step').hidden=!(L.st=='open'&&view!='out');$('fix').hidden=$('step').hidden;$('step').textContent=L.out?'다시 타기':'내려서 구경하기';
+ $('step').hidden=!(L.st=='open'&&view!='out');$('fix').hidden=$('step').hidden;$('rub').hidden=$('step').hidden||!L.out||!deco.tagged(L.f);$('step').textContent=L.out?'다시 타기':'내려서 구경하기';
  document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-checked',b.dataset.v==view));
  document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-checked',b.dataset.s==opt.speed));
  document.querySelectorAll('[data-o]').forEach(b=>b.setAttribute('aria-checked',(b.dataset.b=='1')==opt[b.dataset.o]));
@@ -298,6 +302,7 @@ $('open').addEventListener('click',e=>{if(!e.detail){audio();openDoor()}});
 $('bell').addEventListener('pointerdown',e=>{e.preventDefault();bell()});$('bell').addEventListener('click',e=>{if(!e.detail)bell()});
 $('close').addEventListener('click',()=>{audio();sfx('tap');closeDoor()});
 $('fix').addEventListener('click',()=>{if(lift.st!='open')return;audio();sfx('tap');lift.edit=true;deco.open();ui()});
+$('rub').addEventListener('click',()=>{audio();sfx('tap');deco.touch(deco.tagged(lift.f))});
 $('step').addEventListener('click',()=>{audio();sfx('tap');lift.out=!lift.out;if(lift.out){const y=0;tyaw=y+2*PI*Math.round((yaw-y)/(2*PI));tpit=-.08}else{lift.wait=5;look('door')}ui()});
 document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{audio();sfx('tap');look(b.dataset.v)}));
 $('time').addEventListener('click',()=>{audio();sfx('tap');opt.time=(opt.time+1)%3;save();ui()});

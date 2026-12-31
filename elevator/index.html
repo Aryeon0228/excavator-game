@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#a9d3e8">
 <link rel="apple-touch-icon" href="../icon.png?v=1">
 <link rel="icon" type="image/png" href="../icon.png?v=1">
-<link rel="stylesheet" href="fonts.css?v=10">
+<link rel="stylesheet" href="fonts.css?v=11">
 <style>
 :root{color-scheme:light;--panel:#fff;--ink:#24211a;--sub:#5d574a;--line:#d8d3c6;--soft:#f2efe6;--main:#ffc21a;--main-h:#f2b200;--pick:#fff0c2}
 *{box-sizing:border-box;min-width:0}
@@ -56,11 +56,14 @@ body.deco #cop,body.deco #say,body.deco #views,body.deco #top{visibility:hidden}
 #dtop{left:16px;top:16px;padding:12px 16px;max-width:calc(100% - 330px)}#dtop b{font:400 22px/1.2 "Game Title","Game Body",sans-serif;display:block}
 #dacts{right:16px;top:16px;display:flex;gap:8px}#dacts button,#dsel button{min-height:56px}button:disabled{opacity:.45}
 #sheet{left:16px;right:16px;bottom:16px;padding:12px;display:grid;gap:8px}
-#dsel{left:50%;transform:translateX(-50%);bottom:232px;display:flex;gap:8px}
+#dsel{left:50%;transform:translateX(-50%);bottom:232px;display:flex;gap:8px}#dsel button{white-space:nowrap}
 #dtabs{display:flex;gap:8px}#dtabs button{min-height:48px}
 #strip{display:flex;gap:8px;overflow-x:auto;height:120px;touch-action:pan-x;-webkit-overflow-scrolling:touch}
 .it{flex:none;width:104px;height:112px;flex-direction:column;gap:0;padding:4px;font-size:14px}.it img{width:76px;height:76px;pointer-events:none}
 #strip.colors{gap:24px;align-items:center}.sw{flex:none}.sw>div{display:flex;gap:8px;padding:2px}.sw button{min-width:48px}.sw button[aria-pressed]{width:48px;padding:0;border:1px solid #0003;border-radius:50%}.sw button[aria-pressed=true]{outline:3px solid #b98700;outline-offset:-1px}
+/* 상표 만지기 */
+body.feel #cop,body.feel #say,body.feel #views,body.feel #top,body.feel #deco{visibility:hidden}
+#feel p{left:16px;top:16px;padding:12px 16px;max-width:calc(100% - 220px)}#fend{right:16px;top:16px;min-height:56px}
 #kmsg{margin:8px 0;font-size:15px}.offline{margin:0;text-align:center}
 .shade{position:fixed;inset:0;background:#1a170f80;z-index:5}
 #menu{position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:20px 24px;display:grid;gap:11px}
@@ -70,14 +73,14 @@ body.deco #cop,body.deco #say,body.deco #views,body.deco #top{visibility:hidden}
 @media(max-height:500px){#say{padding:8px 12px;gap:4px}#cop{padding:8px}#led{font-size:28px}#cop button{font-size:16px}#views button,#top button{min-height:44px;min-width:44px;padding:4px 10px}#strip{height:84px}.it{height:80px;width:88px}.it img{width:48px;height:48px}#dsel{bottom:182px}#dacts button,#dsel button{min-height:44px}}
 @media(max-width:639px){#cop{left:8px;right:8px;bottom:8px;padding:8px}#cop button{font-size:15px}#led{font-size:28px}
  #views{left:8px;top:8px;gap:4px}#top{right:8px;top:8px;width:auto;flex-direction:column}#views button{padding:8px 10px;min-height:48px}#top button{min-height:48px;min-width:48px;padding:8px}#say{left:8px;top:64px;bottom:auto;padding:8px 12px;max-width:220px;gap:8px}#say b{font-size:20px}#tel{padding-top:8px}
- #dtop{left:8px;right:8px;top:72px;max-width:none;padding:8px 12px}#dacts{right:8px;top:8px}#sheet{left:8px;right:8px;bottom:8px}#dsel{bottom:224px;width:calc(100% - 16px);justify-content:center}#dsel button{padding:8px 12px}#dtabs{gap:4px}#dtabs button{padding:8px 10px;flex:1}#dtabs svg{display:none}}
+ #dtop{left:8px;right:8px;top:72px;max-width:none;padding:8px 12px}#dacts{right:8px;top:8px}#sheet{left:8px;right:8px;bottom:8px}#dsel{bottom:224px;width:calc(100% - 16px);justify-content:center}#dsel button{padding:8px 12px}#dsel svg{display:none}#dtabs{gap:4px}#dtabs button{padding:8px 10px;flex:1}#dtabs svg{display:none}}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="유리 엘리베이터 안에서 보는 풍경. 손가락으로 밀면 둘러봅니다."></canvas>
 <div id="views" class="hud" role="radiogroup" aria-label="보는 곳"><button role="radio" data-v="door">문 앞</button><button role="radio" data-v="win">창밖</button><button role="radio" data-v="out">건물 밖</button></div>
 <div id="top" class="hud"><button id="time"></button><button id="mute"></button><button id="set" aria-label="설정" data-i="settings"></button></div>
-<div id="say" class="hud panel"><div><b id="where"></b><p id="hint" role="status"></p></div><div id="tel" role="status" hidden><strong>관리실</strong><span id="line"></span></div><button id="step" class="main" hidden></button><button id="fix" hidden><span data-i="brush"></span>방 꾸미기</button></div>
+<div id="say" class="hud panel"><div><b id="where"></b><p id="hint" role="status"></p></div><div id="tel" role="status" hidden><strong>관리실</strong><span id="line"></span></div><button id="step" class="main" hidden></button><button id="fix" hidden><span data-i="brush"></span>방 꾸미기</button><button id="rub" hidden><span data-i="touch_app"></span>상표 만지기</button></div>
 <section id="cop" class="hud" aria-label="층 버튼">
   <div id="led" role="img"><svg viewBox="0 0 24 24" id="up"><path d="M12 3 22 20H2z"/></svg><span id="num"></span><svg viewBox="0 0 24 24" id="dn"><path d="M12 21 2 4h20z"/></svg></div><button id="bell" aria-label="비상벨" data-i="notifications"></button>
   <div id="keys"></div>
@@ -86,9 +89,10 @@ body.deco #cop,body.deco #say,body.deco #views,body.deco #top{visibility:hidden}
 <div id="deco" hidden>
  <div id="dtop" class="hud panel"><b id="dname"></b><p id="dhint" role="status"></p></div>
  <div id="dacts" class="hud"><button id="undo"><span data-i="undo"></span>되돌리기</button><button id="done" class="main"><span data-i="check"></span>다 했어요</button></div>
- <div id="dsel" class="hud" hidden><button id="turn"><span data-i="rotate_right"></span>돌리기</button><button id="big"><span data-i="open_in_full"></span>크기</button><button id="away"><span data-i="close"></span>치우기</button></div>
+ <div id="dsel" class="hud" hidden><button id="way" hidden></button><button id="rub1" hidden><span data-i="touch_app"></span>상표 만지기</button><button id="turn"><span data-i="rotate_right"></span>돌리기</button><button id="big"><span data-i="open_in_full"></span>크기</button><button id="away"><span data-i="close"></span>치우기</button></div>
  <div id="sheet" class="hud panel"><div id="dtabs" role="radiogroup" aria-label="고를 것"><button role="radio" data-t="f"><span data-i="chair"></span>가구</button><button role="radio" data-t="t"><span data-i="toys"></span>장난감</button><button role="radio" data-t="w"><span data-i="image"></span>벽 장식</button><button role="radio" data-t="c"><span data-i="palette"></span>방 색</button></div><div id="strip"></div></div>
 </div>
+<div id="feel" hidden><p class="hud panel" role="status">상표를 손가락으로 문질러 보세요</p><button id="fend" class="hud main"><span data-i="check"></span>다 만졌어요</button></div>
 <div class="shade" id="shade" hidden></div>
 <section id="menu" class="panel" role="dialog" aria-label="설정" hidden>
   <h2>설정</h2>
@@ -101,14 +105,15 @@ body.deco #cop,body.deco #say,body.deco #views,body.deco #top{visibility:hidden}
   <p class="offline lab" hidden>인터넷 없이도 할 수 있어요</p>
   <button id="resume" class="main"><span data-i="play_arrow"></span>계속 타기</button>
 </section>
-<script src="icons.js?v=4"></script>
+<script src="icons.js?v=5"></script>
 <script src="../three.min.js"></script>
 <script src="rooms.js?v=1"></script>
-<script src="plush.js?v=5"></script>
-<script src="items.js?v=5"></script>
-<script src="deco.js?v=1"></script>
-<script src="lift.js?v=7"></script>
-<script src="keep.js?v=1"></script>
+<script src="plush.js?v=6"></script>
+<script src="cloth.js?v=1"></script>
+<script src="items.js?v=6"></script>
+<script src="deco.js?v=2"></script>
+<script src="lift.js?v=8"></script>
+<script src="keep.js?v=2"></script>
 <script src="../app.js?v=1"></script>
 </body>
 </html>

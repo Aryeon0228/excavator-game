@@ -139,9 +139,10 @@ draw([[368,352],[374,358],[380,360],[386,358],[392,352]],.0045,10);draw([[380,36
 const word=[[[[0,0],[0,14]],[[0,14],[6,13],[6,8],[0,7.5],[7,6],[7,1],[0,0]]],[[[0,9],[1,2],[4,0],[7,3],[7.5,9]],[[7.5,9],[8,0]]],[[[0,0],[0,9]],[[0,6],[4,9],[7,7],[7,0]]],[[[0,0],[0,9]],[[0,6],[4,9],[7,7],[7,0]]],[[[0,9],[4,3]],[[8,10],[4,3],[0,-5]]]];
 word.forEach((ch,i)=>{const t=i/4,ox=469+t*41,oy=139-t*22-Math.sin(t*3)*3,g=.62-t*.28,c=Math.cos(g),s=Math.sin(g);for(const l of ch)draw(l.map(([x,y])=>[ox+(x*c-y*s)*.98,oy-(x*s+y*c)*.98]),.0024,l.length>3?14:4)});
 // 만지작거려 해진 상표: 색이 바래고 끝이 일어나 실이 풀렸다
-{const y0=-.5*B,X=edge(1,-.5)[0]-.012,R=9,C=8,len=Array.from({length:R+1},(_,i)=>.078+rnd()*.022-(i==2||i==6?.02:0)-(i==9?.012:0)),f=(i,j)=>{const t=j/C,v=i/R-.5;return V(X+len[i]*t,y0+v*.092*(1-.1*t)+Math.sin(t*3+v*2)*.006,.012+Math.sin(t*2.6+v*3.4)*.02*t+Math.sin(v*9)*.006*t)};
+{const from=k.p.length/3,y0=-.5*B,X=edge(1,-.5)[0]-.012,R=9,C=8,len=Array.from({length:R+1},(_,i)=>.078+rnd()*.022-(i==2||i==6?.02:0)-(i==9?.012:0)),f=(i,j)=>{const t=j/C,v=i/R-.5;return V(X+len[i]*t,y0+v*.092*(1-.1*t)+Math.sin(t*3+v*2)*.006,.012+Math.sin(t*2.6+v*3.4)*.02*t+Math.sin(v*9)*.006*t)};
  const base=['#37343b','#3f3c44','#47434b','#524e56','#625d64'];for(let i=0;i<R;i++)for(let j=0;j<C;j++)quad(f(i,j),f(i,j+1),f(i+1,j+1),f(i+1,j),base[Math.min(4,Math.max(0,(j/C*3.4+rnd()*1.3)|0))]);
  // 거의 지워진 하얀 글자 자국
  const mk=(a,b,c,d)=>{const g=(x,y,o)=>{const i=Math.min(R-1,x|0),j=Math.min(C-1,y|0),p=f(i,j).lerp(f(i+1,j),x-i),q=f(i,j+1).lerp(f(i+1,j+1),x-i);p.lerp(q,y-j);p.z+=o;return p};for(const o of[.0025,-.0025])quad(g(a,b,o),g(a,b+.55,o),g(c,d+.55,o),g(c,d,o),'#a8a3a6')};mk(3,1.6,5.8,1.7);mk(3.1,3,4.3,3.5);mk(5,3.4,5.9,3.1);mk(3.2,4.9,4.6,5);
- for(let n=0;n<17;n++){const i=(rnd()*R)|0,p=f(i,C).lerp(f(i+1,C),rnd()),a=(rnd()-.5)*1.7,l=.018+rnd()*.045,z=(rnd()-.4)*.03;let q=p;for(let j=1;j<=5;j++){const t=j/5,e=V(p.x-.004+Math.cos(a+t*(rnd()-.5))*l*t,p.y+Math.sin(a)*l*t-t*t*.014,p.z+z*t);quad(q,e,V(e.x,e.y+.0028,e.z),V(q.x,q.y+.0028,q.z),n%3?'#5a565d':'#857f84');q=e}}}
+ for(let n=0;n<17;n++){const i=(rnd()*R)|0,p=f(i,C).lerp(f(i+1,C),rnd()),a=(rnd()-.5)*1.7,l=.018+rnd()*.045,z=(rnd()-.4)*.03;let q=p;for(let j=1;j<=5;j++){const t=j/5,e=V(p.x-.004+Math.cos(a+t*(rnd()-.5))*l*t,p.y+Math.sin(a)*l*t-t*t*.014,p.z+z*t);quad(q,e,V(e.x,e.y+.0028,e.z),V(q.x,q.y+.0028,q.z),n%3?'#5a565d':'#857f84');q=e}}
+ k.tag={from,to:k.p.length/3}}
 return k}
