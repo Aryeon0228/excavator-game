@@ -1,6 +1,6 @@
 // 게임 전체를 기기에 담아 두고, 인터넷이 없으면 담아 둔 것으로 연다.
 // 새로 올릴 때마다 VERSION을 바꾼다. 담을 파일은 두 화면의 HTML에서 찾아낸다.
-const VERSION='1',NAME='playground-'+VERSION,ROOT=new URL('./',self.location).href;
+const VERSION='2',NAME='playground-'+VERSION,ROOT=new URL('./',self.location).href;
 const PAGES=['','elevator/'].map(p=>ROOT+p),MORE=['sound.bin?v=1','elevator/homes.bin?v=1'].map(p=>ROOT+p);
 const get=async u=>{const r=await fetch(u,{cache:'reload'});if(!r.ok)throw Error(u);return r};
 async function pack(){const all=new Map();for(const p of PAGES){const r=await get(p+'?sw='+VERSION),t=await r.text();all.set(p,new Response(t,{headers:{'Content-Type':'text/html; charset=utf-8'}}));for(const m of t.matchAll(/<(?:script|link)[^>]*?(?:src|href)="([^"]+)"/g))all.set(new URL(m[1],p).href,null)}
