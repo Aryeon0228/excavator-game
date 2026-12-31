@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>유리 엘리베이터</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<link rel="stylesheet" href="fonts.css?v=2">
+<link rel="stylesheet" href="fonts.css?v=3">
 <style>
 :root{color-scheme:light;--panel:#fff;--ink:#24211a;--sub:#5d574a;--line:#d8d3c6;--soft:#f2efe6;--main:#ffc21a;--main-h:#f2b200;--pick:#fff0c2}
 *{box-sizing:border-box;min-width:0}
@@ -28,46 +28,59 @@ button[aria-checked=true]{background:var(--pick);border-color:#b98700;font-weigh
 #say{left:16px;bottom:16px;padding:12px 16px;display:grid;gap:12px;max-width:320px}
 #say b{font:400 24px/1.2 "Game Title","Game Body",sans-serif;display:block}
 /* 층 버튼 판: 엘리베이터 안의 금속판 */
-#cop{right:16px;bottom:16px;width:288px;padding:12px;border-radius:14px;background:repeating-linear-gradient(0deg,#fff0 0 1px,#ffffff0b 1px 2px),linear-gradient(104deg,#4b4035,#7d6b55 34%,#a08a6c 48%,#6f5e4b 62%,#463b31);box-shadow:0 4px 16px #2b210c66,inset 0 0 0 1px #d9c39a66;display:grid;gap:12px}
-#led{height:72px;border-radius:8px;background:#15181c;color:#ffb52e;display:flex;align-items:center;justify-content:center;gap:10px;font:400 48px/1 "Game Title",sans-serif}
-#head{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center}
+#cop{right:16px;bottom:16px;padding:12px;border-radius:14px;display:grid;grid-template-columns:repeat(var(--n),var(--bw));grid-auto-rows:var(--bh);gap:var(--g);background:repeating-linear-gradient(0deg,#fff0 0 1px,#ffffff1f 1px 2px),linear-gradient(104deg,#b3babf,#cfd4d8 32%,#e3e7e9 48%,#c9cfd3 64%,#aeb5ba);box-shadow:0 4px 16px #2b210c40,inset 0 0 0 1px #ffffffa0}
+#keys{display:contents}
+#led{border-radius:8px;background:#3b4248;color:#ffcf7d;display:flex;align-items:center;justify-content:center;gap:10px;font:400 36px/1 "Game Title",sans-serif}
+#led svg{width:24px;height:24px;fill:currentColor;opacity:.18}#led svg.on{opacity:1}
+#led span{min-width:52px;text-align:center}
+/* 은색 테두리와 고리, 숫자와 점자. 누르면 고리와 숫자에 청록 불이 켜진다 */
+#cop button{--on:#a4adb3;border:0;min-height:0;padding:0;border-radius:99px;color:#4b545b;background:radial-gradient(circle at 50% 24%,#eef0f2,#cdd3d7 80%);font-weight:700;font-size:18px;line-height:1;touch-action:none;box-shadow:inset 0 0 0 1px #8f989e,inset 0 0 0 3px #f1f3f4,inset 0 0 0 5px var(--on),0 1px 3px #0004}
+#keys button{flex-direction:column;gap:3px}#keys svg{height:6px;fill:currentColor;display:block}
+#cop button.lit{--on:#22c9b3;color:#04685c;background:radial-gradient(circle,#d9fff7,#9cf0e2 82%);box-shadow:inset 0 0 0 1px #6fb5ab,inset 0 0 0 3px #f1fffc,inset 0 0 0 6px var(--on),0 0 12px 2px #2fe0c8a0}
+#cop button:active{transform:scale(.94)}
 /* 노란 비상벨 */
-#bell{width:64px;height:64px;min-height:0;padding:0;border:0;border-radius:50%;color:#2b2413;touch-action:none;background:radial-gradient(circle at 50% 26%,#ffe45c,#efbd0c 76%);box-shadow:inset 0 0 0 2px #f3f5f6,inset 0 0 0 3px #7d8388,inset 0 0 0 5px #35302b,0 2px 4px #0008}
-#bell svg{width:32px;height:32px}#bell:active{transform:scale(.94)}
-#bell.lit{background:radial-gradient(circle,#fff6b0,#ffd21f 78%);box-shadow:inset 0 0 0 2px #f3f5f6,inset 0 0 0 3px #7d8388,inset 0 0 0 5px #35302b,0 0 16px 4px #ffd94acc}
+#cop #bell{--on:#d9b545;color:#5b4a14;background:radial-gradient(circle at 50% 26%,#fbe79a,#eccb5c 80%)}#bell svg{width:26px;height:26px}
+#cop #bell.lit{--on:#ffce2e;background:radial-gradient(circle,#fff9d6,#ffe169 82%);box-shadow:inset 0 0 0 1px #b99a3a,inset 0 0 0 3px #fffbe6,inset 0 0 0 6px var(--on),0 0 14px 3px #ffe071c0}
 #tel{border-top:1px solid var(--line);padding-top:12px}#tel strong{display:block;font-size:14px;color:var(--sub)}
-#led svg{width:32px;height:32px;fill:currentColor;opacity:.16}#led svg.on{opacity:1}
-#led span{min-width:68px;text-align:center}
-#keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-/* 크롬 테두리, 하얀 빛 고리, 숫자와 점자. 누르면 고리와 숫자에 청록 불이 켜진다 */
-#keys button,#doors button{--on:#eef4f8;border:0;color:var(--on);background:radial-gradient(circle at 50% 24%,#6a6158,#45403a 74%);font-weight:700;font-size:20px;padding:0;touch-action:none;box-shadow:inset 0 0 0 2px #f3f5f6,inset 0 0 0 3px #7d8388,inset 0 0 0 5px #35302b,inset 0 0 0 7px var(--on),0 2px 4px #0008}
-#keys button.lit,#doors button.lit{--on:#4dfbe0;background:radial-gradient(circle,#0c6f66,#123b38 78%);box-shadow:inset 0 0 0 2px #f3f5f6,inset 0 0 0 3px #7d8388,inset 0 0 0 5px #123b38,inset 0 0 0 8px var(--on),0 0 14px 2px #35f2d6b0;text-shadow:0 0 8px #35f2d6}
-#keys button:active,#doors button:active{transform:scale(.94)}
-#keys button{flex-direction:column;gap:3px;line-height:1}#keys svg{height:7px;fill:currentColor;display:block}
-#keys button{height:58px;width:58px;min-height:0;justify-self:center;border-radius:50%}
-#doors{display:grid;grid-template-columns:3fr 2fr;gap:12px;padding:0 4px}
-#doors button{height:56px;font-size:16px;border-radius:28px}#doors svg{width:32px;height:24px;fill:currentColor}
+#doors{display:grid;grid-template-columns:3fr 2fr;gap:var(--g)}#doors svg{width:32px;height:24px;fill:currentColor}
+#cop.plain #keys svg{display:none}
+/* 꾸미기 */
+body.deco #cop,body.deco #say,body.deco #views,body.deco #top{visibility:hidden}
+#dtop{left:16px;top:16px;padding:12px 16px;max-width:calc(100% - 330px)}#dtop b{font:400 22px/1.2 "Game Title","Game Body",sans-serif;display:block}
+#dacts{right:16px;top:16px;display:flex;gap:8px}#dacts button,#dsel button{min-height:56px}button:disabled{opacity:.45}
+#sheet{left:16px;right:16px;bottom:16px;padding:12px;display:grid;gap:8px}
+#dsel{left:50%;transform:translateX(-50%);bottom:232px;display:flex;gap:8px}
+#dtabs{display:flex;gap:8px}#dtabs button{min-height:48px}
+#strip{display:flex;gap:8px;overflow-x:auto;height:120px;touch-action:pan-x;-webkit-overflow-scrolling:touch}
+.it{flex:none;width:104px;height:112px;flex-direction:column;gap:0;padding:4px;font-size:14px}.it img{width:76px;height:76px;pointer-events:none}
+#strip.colors{gap:24px;align-items:center}.sw{flex:none}.sw>div{display:flex;gap:8px;padding:2px}.sw button{min-width:48px}.sw button[aria-pressed]{width:48px;padding:0;border:1px solid #0003;border-radius:50%}.sw button[aria-pressed=true]{outline:3px solid #b98700;outline-offset:-1px}
 .shade{position:fixed;inset:0;background:#1a170f80;z-index:5}
 #menu{position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:24px;display:grid;gap:16px}
 #menu label{display:grid;gap:4px}#menu input{width:100%;height:44px;accent-color:#b98700}
 .lab{font-size:14px;color:var(--sub);margin-bottom:8px}.row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 #fail{padding:32px}
-@media(max-height:699px){#led{height:48px;font-size:32px}#bell{width:48px;height:48px}#bell svg{width:24px;height:24px}#keys button,#doors button{height:44px}#keys button{width:44px;font-size:18px}#keys svg{display:none}#cop{gap:8px}#keys{gap:6px}}
-@media(max-height:500px){#cop{width:356px;padding:8px}#keys{grid-template-columns:repeat(6,1fr)}#top{width:auto;right:388px}#say{padding:8px 12px;gap:4px}#views button,#top button{min-height:44px;min-width:44px;padding:4px 10px}}
-@media(max-width:639px){#cop{left:8px;right:8px;bottom:8px;width:auto;padding:8px;gap:8px}#keys{grid-template-columns:repeat(6,1fr);gap:6px}#keys button,#doors button{height:44px;font-size:16px}#keys button{width:44px}#keys svg{display:none}#led{height:44px;font-size:32px}#bell{width:44px;height:44px}#bell svg{width:24px;height:24px}#tel{padding-top:8px}
- #views{left:8px;top:8px;gap:4px}#top{right:8px;top:8px;width:auto;flex-direction:column}#views button{padding:8px 10px;min-height:48px}#top button{min-height:48px;min-width:48px;padding:8px}#say{left:8px;top:64px;bottom:auto;padding:8px 12px;max-width:220px;gap:8px}#say b{font-size:20px}}
+@media(max-height:500px){#say{padding:8px 12px;gap:4px}#cop{padding:8px}#led{font-size:28px}#cop button{font-size:16px}#views button,#top button{min-height:44px;min-width:44px;padding:4px 10px}#strip{height:84px}.it{height:80px;width:88px}.it img{width:48px;height:48px}#dsel{bottom:182px}#dacts button,#dsel button{min-height:44px}}
+@media(max-width:639px){#cop{left:8px;right:8px;bottom:8px;padding:8px}#cop button{font-size:15px}#led{font-size:28px}
+ #views{left:8px;top:8px;gap:4px}#top{right:8px;top:8px;width:auto;flex-direction:column}#views button{padding:8px 10px;min-height:48px}#top button{min-height:48px;min-width:48px;padding:8px}#say{left:8px;top:64px;bottom:auto;padding:8px 12px;max-width:220px;gap:8px}#say b{font-size:20px}#tel{padding-top:8px}
+ #dtop{left:8px;right:8px;top:72px;max-width:none;padding:8px 12px}#dacts{right:8px;top:8px}#sheet{left:8px;right:8px;bottom:8px}#dsel{bottom:224px;width:calc(100% - 16px);justify-content:center}#dsel button{padding:8px 12px}#dtabs{gap:4px}#dtabs button{padding:8px 10px;flex:1}#dtabs svg{display:none}}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="유리 엘리베이터 안에서 보는 풍경. 손가락으로 밀면 둘러봅니다."></canvas>
 <div id="views" class="hud" role="radiogroup" aria-label="보는 곳"><button role="radio" data-v="door">문 앞</button><button role="radio" data-v="win">창밖</button><button role="radio" data-v="out">건물 밖</button></div>
 <div id="top" class="hud"><button id="time"></button><button id="mute"></button><button id="set" aria-label="설정" data-i="settings"></button></div>
-<div id="say" class="hud panel"><div><b id="where"></b><p id="hint" role="status"></p></div><div id="tel" role="status" hidden><strong>관리실</strong><span id="line"></span></div><button id="step" class="main" hidden></button></div>
+<div id="say" class="hud panel"><div><b id="where"></b><p id="hint" role="status"></p></div><div id="tel" role="status" hidden><strong>관리실</strong><span id="line"></span></div><button id="step" class="main" hidden></button><button id="fix" hidden><span data-i="brush"></span>방 꾸미기</button></div>
 <section id="cop" class="hud" aria-label="층 버튼">
-  <div id="head"><div id="led" role="img"><svg viewBox="0 0 24 24" id="up"><path d="M12 3 22 20H2z"/></svg><span id="num"></span><svg viewBox="0 0 24 24" id="dn"><path d="M12 21 2 4h20z"/></svg></div><button id="bell" aria-label="비상벨" data-i="notifications"></button></div>
+  <div id="led" role="img"><svg viewBox="0 0 24 24" id="up"><path d="M12 3 22 20H2z"/></svg><span id="num"></span><svg viewBox="0 0 24 24" id="dn"><path d="M12 21 2 4h20z"/></svg></div><button id="bell" aria-label="비상벨" data-i="notifications"></button>
   <div id="keys"></div>
-  <div id="doors"><button id="open"><svg viewBox="0 0 32 24"><path d="M12 5v14L3 12zM20 5v14l9-7zM15 3h2v18h-2z"/></svg>열기</button><button id="close"><svg viewBox="0 0 32 24"><path d="M4 5v14l9-7zM28 5v14l-9-7zM15 3h2v18h-2z"/></svg>닫기</button></div>
+  <div id="doors"><button id="open" aria-label="문 열기"><svg viewBox="0 0 32 24"><path d="M12 5v14L3 12zM20 5v14l9-7zM15 3h2v18h-2z"/></svg></button><button id="close" aria-label="문 닫기"><svg viewBox="0 0 32 24"><path d="M4 5v14l9-7zM28 5v14l-9-7zM15 3h2v18h-2z"/></svg></button></div>
 </section>
+<div id="deco" hidden>
+ <div id="dtop" class="hud panel"><b id="dname"></b><p id="dhint" role="status"></p></div>
+ <div id="dacts" class="hud"><button id="undo"><span data-i="undo"></span>되돌리기</button><button id="done" class="main"><span data-i="check"></span>다 했어요</button></div>
+ <div id="dsel" class="hud" hidden><button id="turn"><span data-i="rotate_right"></span>돌리기</button><button id="big"><span data-i="open_in_full"></span>크기</button><button id="away"><span data-i="close"></span>치우기</button></div>
+ <div id="sheet" class="hud panel"><div id="dtabs" role="radiogroup" aria-label="고를 것"><button role="radio" data-t="f"><span data-i="chair"></span>가구</button><button role="radio" data-t="t"><span data-i="toys"></span>장난감</button><button role="radio" data-t="w"><span data-i="image"></span>벽 장식</button><button role="radio" data-t="c"><span data-i="palette"></span>방 색</button></div><div id="strip"></div></div>
+</div>
 <div class="shade" id="shade" hidden></div>
 <section id="menu" class="panel" role="dialog" aria-label="설정" hidden>
   <h2>설정</h2>
@@ -78,9 +91,11 @@ button[aria-checked=true]{background:var(--pick);border-color:#b98700;font-weigh
   <a class="btn" href="../"><span data-i="front_loader"></span>포크레인 작업장으로 가기</a>
   <button id="resume" class="main"><span data-i="play_arrow"></span>계속 타기</button>
 </section>
-<script src="icons.js?v=2"></script>
+<script src="icons.js?v=3"></script>
 <script src="../three.min.js"></script>
 <script src="rooms.js?v=1"></script>
-<script src="lift.js?v=4"></script>
+<script src="items.js?v=1"></script>
+<script src="deco.js?v=1"></script>
+<script src="lift.js?v=5"></script>
 </body>
 </html>
