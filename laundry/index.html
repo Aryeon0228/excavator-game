@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>빙글빙글 세탁실</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="포크레인">
+<meta name="theme-color" content="#dfe8e2">
+<link rel="apple-touch-icon" href="../icon.png?v=1">
+<link rel="icon" type="image/png" href="../icon.png?v=1">
+<link rel="stylesheet" href="fonts.css?v=1">
+<style>
+:root{color-scheme:light;--panel:#fff;--ink:#24211a;--sub:#5d574a;--line:#d8d3c6;--soft:#f2efe6;--main:#ffc21a;--main-h:#f2b200;--pick:#fff0c2}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#dfe8e2;color:var(--ink)}
+body,button,input,a{font:500 16px/1.5 "Game Body","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+body{word-break:keep-all;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+h2{font:400 24px/1.15 "Game Title","Game Body",sans-serif;margin:0}p{margin:0}
+[hidden]{display:none!important}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+svg.i{width:24px;height:24px;fill:currentColor;flex:none;display:block}
+button,a.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;min-height:48px;padding:8px 16px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;touch-action:manipulation;text-decoration:none}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #1463c4;outline-offset:2px}
+button.main{background:var(--main);border-color:var(--main-h);font-weight:700}
+button:active{background:var(--pick)}
+button[aria-checked=true],button[aria-pressed=true]{background:var(--pick);border-color:#b98700;font-weight:700}
+.panel{background:var(--panel);border-radius:10px;box-shadow:0 4px 16px #2b210c38}
+.hud{position:fixed;z-index:2}
+#views{left:16px;top:16px;display:flex;gap:8px}#top{right:16px;top:16px;display:flex;gap:8px}
+#views button,#top button{min-height:56px;min-width:56px}
+#say{left:16px;top:88px;width:256px;padding:12px 16px;display:grid;gap:8px}
+#say b{font:400 22px/1.2 "Game Title","Game Body",sans-serif;display:block}
+#back{right:16px;bottom:16px;min-height:56px}
+/* 통돌이 조작부 */
+.mp{left:16px;right:16px;bottom:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px)}
+#wp{background:linear-gradient(#222427,#101113);color:#e9ecee;border-radius:16px 16px 40px 40px/16px 16px 24px 24px;padding:14px 24px 16px;display:flex;gap:20px;align-items:flex-end;box-shadow:0 4px 16px #0005,inset 0 0 0 1px #3c4044}
+#cols{display:flex;gap:10px;align-items:flex-end}
+.col{width:76px;display:grid;justify-items:center;gap:4px;font-size:14px;line-height:19px}
+.col ul{list-style:none;margin:0;padding:0;display:grid;gap:1px;white-space:nowrap}.col ul.two{grid-template-columns:auto auto;column-gap:8px}
+.col li{display:flex;align-items:center;gap:5px;color:#b9bec2}.col li:before{content:"";width:4px;height:11px;border-radius:1px;background:#43474b;flex:none}
+.col li.on{color:#fff;font-weight:700}.col li.on:before{background:#ff9a2e;box-shadow:0 0 6px #ff9a2e}
+#wp button{background:none;color:#f1f3f4;border:2px solid #dfe3e6;border-radius:10px;width:64px;height:48px;padding:0}#wp button:active{background:#4a5056}
+#wright{display:grid;gap:10px;justify-items:center}
+#steps{display:flex;gap:10px;font-size:14px;line-height:1.2;color:#8d9398}#steps span{display:grid;justify-items:center;gap:3px}#steps span:before{content:"";width:22px;height:6px;border-radius:3px;background:#3a3e42}#steps .on{color:#ffb35c;font-weight:700}#steps .on:before{background:#ff9a2e;box-shadow:0 0 8px #ff9a2e}
+.led{display:flex;gap:5px;background:#08090a;border-radius:6px;padding:7px 10px;height:46px;align-items:center}.led svg{height:32px;width:18px}.led i{width:5px;display:grid;gap:9px}.led i:before,.led i:after{content:"";width:5px;height:5px;border-radius:50%;background:var(--c)}.led.off i{visibility:hidden}
+#wled{--c:#7dff5a}#dled{--c:#f3e6f5;background:none;padding:0}
+.rowx{display:flex;align-items:center;gap:12px}
+#wp .rd{border-radius:50%;width:56px;height:56px}#wp #wgo{width:76px;height:76px;border-width:3px}#wgo svg{width:40px;height:40px}
+.rd+span{font-size:14px;line-height:1.25}
+.lit{border-color:#ffb35c!important;color:#ffd9ab!important}
+/* 드럼건조기 조작부 */
+#dp{background:linear-gradient(#efeae1,#e2dcd0);border-radius:14px;padding:14px 24px;display:flex;gap:24px;align-items:center;box-shadow:0 4px 16px #0004,inset 0 0 0 1px #fff}
+#dp .rd{border-radius:50%;width:60px;height:60px;padding:0;background:#ebe6dc;border-color:#c5bcab;color:#6b6355}#dp .rd.lit{color:#a35a00!important;border-color:#c98a2c!important;background:#fff6e2}
+#dial{width:116px;height:116px;border-radius:50%;padding:0;border:0;position:relative;background:repeating-conic-gradient(#2d3137 0 4deg,#15171b 4deg 8deg);box-shadow:0 5px 10px #0006;touch-action:none}#dial:before{content:"";position:absolute;inset:9px;border-radius:50%;background:conic-gradient(#1b1d21,#4a4e55,#1b1d21,#4a4e55,#1b1d21)}#dial:after{content:"";position:absolute;left:55px;top:15px;width:6px;height:20px;border-radius:3px;background:#fff;transform-origin:3px 43px;transform:rotate(var(--r,0deg));transition:transform .2s}
+.cap{display:grid;justify-items:center;gap:4px;font-size:14px;color:#5b5446}
+#scr{background:#0d1016;color:#8f97a5;border-radius:10px;padding:10px 14px;display:flex;gap:18px;font-size:15px;align-items:stretch}
+#scr ul{list-style:none;margin:0;padding:0;display:grid;line-height:21px;white-space:nowrap;align-content:center}#scr .on{color:#fff;font-weight:700}
+#mid{display:grid;justify-items:center;align-content:space-between;min-width:104px}
+#opts{display:grid;grid-template-columns:repeat(3,96px);gap:6px}#opts button{background:#171b23;border-color:#39404d;color:#a9b0bd;min-height:58px;padding:2px 4px;flex-direction:column;gap:0;font-size:14px;line-height:1.3}#opts button b{color:#d3d8e0;font-weight:500}#opts button.on{border-color:#fff;color:#fff}#opts button.on b{color:#fff;font-weight:700}
+/* 빨래 고르기 */
+#tray{padding:12px;display:grid;gap:10px}#tray p{padding:0 4px}
+#bag{display:flex;gap:8px;overflow-x:auto;touch-action:pan-x}#bag button{flex:none;width:124px;height:128px;flex-direction:column;gap:2px;padding:4px;font-size:15px}#bag img{width:84px;height:84px;object-fit:contain;pointer-events:none}
+#bag button:disabled{opacity:.45}
+.shade{position:fixed;inset:0;background:#1a170f80;z-index:5}
+#menu{position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:20px 24px;display:grid;gap:12px}
+#menu label{display:grid;gap:4px}#menu input{width:100%;height:44px;accent-color:#b98700}.lab{font-size:14px;color:var(--sub);margin-bottom:8px}.row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.offline{margin:0;text-align:center}#fail{padding:32px}
+@media(max-width:1099px){#wp{gap:12px;padding:12px 16px 14px}#cols{gap:4px}.col{width:62px}#wp #cols button{width:54px}#dp{gap:14px;padding:12px 16px}#opts{grid-template-columns:repeat(2,90px)}#opts button{min-height:48px}}
+@media(max-width:899px){#wp{flex-direction:column-reverse;align-items:center;gap:10px}#wright{grid-template-columns:auto auto;column-gap:20px;align-items:center}#dp{flex-wrap:wrap;justify-content:center}#say{width:232px}}
+@media(max-width:639px){.mp{left:8px;right:8px;bottom:8px;max-width:calc(100% - 16px)}#cols{overflow-x:auto;width:100%;touch-action:pan-x;padding-bottom:2px}#wp{padding:10px 12px}#wright{column-gap:10px}#steps{gap:5px}#wp #wgo{width:60px;height:60px}.col{flex:none}
+ #views{left:8px;top:8px;gap:4px}#views button{padding:8px 10px;min-height:48px}#top{right:8px;top:8px;flex-direction:column;gap:4px}#top button{min-height:48px;min-width:48px;padding:8px}#say{left:8px;top:64px;width:212px;padding:8px 12px}#say b{font-size:20px}
+ #dp{padding:8px;gap:8px 14px}#dial{width:80px;height:80px}#dial:after{left:37px;top:12px;height:14px;transform-origin:3px 28px}#dp .rd{width:52px;height:52px}#scr{gap:10px;padding:8px;font-size:14px}#scr ul{line-height:19px}#opts{grid-template-columns:repeat(2,76px);gap:4px}#mid{min-width:84px}.led svg{height:24px;width:14px}.led{gap:3px}}
+@media(max-height:560px){#say{top:64px;padding:8px 12px;gap:4px;width:220px}#say button{min-height:44px;padding:4px 10px}#views button,#top button{min-height:44px;min-width:44px;padding:4px 10px}#views{top:8px}#top{top:8px;flex-direction:row}.mp{bottom:8px}#wp{flex-direction:row;padding:8px 12px}#wright{display:flex;gap:10px}#steps{display:none}.col li:not(.on){display:none}#cols{overflow:auto}#dp{flex-wrap:nowrap;padding:6px 12px}#scr ul li:not(.on){display:none}#dial{width:80px;height:80px}#dial:after{left:37px;top:12px;height:14px;transform-origin:3px 28px}#lateSay{display:none}#dp .cap{white-space:nowrap}#dp .cap:nth-child(2){font-size:0}#scr{min-width:0;flex:1;overflow:hidden}#opts{display:flex;overflow-x:auto;touch-action:pan-x}#opts button{flex:none;width:96px}#opts button{min-height:52px;font-size:14px;line-height:1.15}#bag button{height:84px;width:100px;font-size:14px}#bag img{height:44px}.rd+span{display:none}}
+@media(max-width:899px) and (min-height:561px){#say{width:auto;right:16px;display:flex;align-items:center;flex-wrap:wrap}#say>div{flex:1 1 200px}#say button{flex:none}}
+@media(max-width:639px) and (min-height:561px){#say{right:64px}#say>div{flex-basis:100%}#say button{flex:1;padding:8px 6px}#steps,#lateSay,.rd+span{display:none}#wright{display:flex;gap:8px;width:100%;justify-content:space-between}#wp #wright button{flex:none}#wp #wlater{width:52px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="세탁기와 건조기가 있는 세탁실. 손가락으로 밀면 둘러봅니다."></canvas>
+<div id="views" class="hud" role="radiogroup" aria-label="보는 곳"><button role="radio" data-v="room">세탁실</button><button role="radio" data-v="wash">세탁기</button><button role="radio" data-v="dry">건조기</button></div>
+<div id="top" class="hud"><button id="near" aria-label="가까이 구경하기"><span data-i="visibility"></span></button><button id="mute"></button><button id="set" aria-label="설정" data-i="settings"></button></div>
+<div id="say" class="hud panel"><div><b id="what"></b><p id="hint" role="status"></p></div><button id="go" class="main" hidden></button><button id="more" hidden></button><button id="stay" hidden><span data-i="all_inclusive"></span>계속 보기</button><button id="skip" hidden><span data-i="skip_next"></span>다음으로</button></div>
+<button id="back" class="hud" hidden><span data-i="tune"></span>버튼 보기</button>
+<section id="wp" class="hud mp" aria-label="세탁기 버튼" hidden><div id="cols"></div>
+ <div id="wright"><div id="steps"><span>불림</span><span>세탁</span><span>급수헹굼</span><span>헹굼</span><span>탈수</span></div>
+  <div class="rowx"><div class="led" id="wled" role="img"></div><button id="wlater" aria-label="예약" data-i="schedule"></button><span id="lateSay">예약</span></div>
+  <div class="rowx"><button id="wpow" class="rd" aria-label="세탁기 전원" data-i="power_settings_new"></button><span>전원</span><button id="wgo" class="rd" aria-label="세탁기 동작 또는 일시정지" data-i="play_pause"></button><span>동작<br>일시정지</span></div></div>
+</section>
+<section id="dp" class="hud mp" aria-label="건조기 버튼" hidden>
+ <div class="cap"><button id="dpow" class="rd" aria-label="건조기 전원" data-i="power_settings_new"></button>전원</div><div class="cap"><button id="dial" aria-label="코스 고르기 다이얼"></button>돌리거나 누르기</div><div class="cap"><button id="dgo" class="rd" aria-label="건조기 동작 또는 일시정지" data-i="play_pause"></button>동작</div>
+ <div id="scr"><ul id="dcs"></ul><div id="mid"><span id="dmode">건조</span><div class="led" id="dled" role="img"></div><span id="dtemp"></span></div><div id="opts"></div></div>
+</section>
+<section id="tray" class="hud mp panel" aria-label="빨래 고르기" hidden><p id="tsay"></p><div id="bag"></div><button id="tdone" class="main"><span data-i="check"></span>다 넣었어요</button></section>
+<div class="shade" id="shade" hidden></div>
+<section id="menu" class="panel" role="dialog" aria-label="설정" hidden>
+ <h2>설정</h2>
+ <label for="vol">소리 크기<input type="range" id="vol" min="0" max="100"></label>
+ <div><p class="lab">쉴 때 나오는 음악</p><div class="row" role="radiogroup" aria-label="쉴 때 나오는 음악"><button role="radio" data-m="1">켜기</button><button role="radio" data-m="0">끄기</button></div></div>
+ <a class="btn" href="../elevator/"><span data-i="elevator"></span>유리 엘리베이터 타기</a>
+ <a class="btn" href="../"><span data-i="front_loader"></span>포크레인 작업장으로 가기</a>
+ <p class="offline lab" hidden>인터넷 없이도 할 수 있어요</p>
+ <button id="resume" class="main"><span data-i="play_arrow"></span>계속하기</button>
+</section>
+<script src="icons.js?v=1"></script>
+<script src="../three.min.js"></script>
+<script src="../elevator/rooms.js?v=1"></script>
+<script src="../elevator/plush.js?v=6"></script>
+<script src="../elevator/cloth.js?v=1"></script>
+<script src="soft.js?v=1"></script>
+<script src="room.js?v=1"></script>
+<script src="wash.js?v=1"></script>
+<script src="../app.js?v=1"></script>
+</body>
+</html>
