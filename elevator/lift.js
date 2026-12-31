@@ -164,25 +164,31 @@ const rope=new THREE.Mesh(new Kit().box(-.05,0,0,.025,1,.025,'#4a4f54').box(.05,
 
 /* ---------- 운행 ---------- */
 const SPEED=[2.4,4.4,8],ACC=[1,1.5,2.4],OPEN=1.9;
-const lift={y:0,v:0,f:LOW,dir:0,calls:new Set(),st:'idle',door:0,wait:0,hold:false,to:LOW,out:false};
+const lift={y:0,v:0,f:LOW,dir:0,calls:new Set(),st:'idle',door:0,wait:0,hold:false,to:LOW,halt:false,out:false};
 const full=f=>f==TOP?'옥상':f<LOW?`지하 ${LOW-f}층`:`${f-LOW+1}층`;
 const brakeD=()=>{const a=ACC[opt.speed],c=a*.45;return((abs(lift.v)+c)**2-c*c)/(2*a)};
 function pick(){const c=[...lift.calls],up=c.some(f=>f>lift.f),dn=c.some(f=>f<lift.f);return lift.dir>=0?(up?1:dn?-1:0):(dn?-1:up?1:0)}
-function call(f){audio();sfx('tap');lift.out=false;
+// 켜진 버튼을 다시 누르면 취소한다. 손이 떨려 두 번 닿은 것은 한 번으로 친다
+const tapAt=[];
+function call(f){audio();const t=performance.now(),again=t-(tapAt[f]??-1e9)<250;tapAt[f]=t;if(again)return;
+ if(lift.calls.has(f)){sfx('off');lift.calls.delete(f);if(f==lift.to)lift.halt=true;ui();return}
+ sfx('tap');lift.out=false;
  if(lift.st!='move'&&f==lift.f){openDoor();return}
  lift.calls.add(f);if(lift.st=='open')lift.wait=min(lift.wait,camOut>.02?2.4:1.4);ui()}
 function openDoor(){if(lift.st=='move')return;if(lift.st=='open'){lift.wait=max(lift.wait,5);return}if(lift.st!='opening'){lift.st='opening';talk('문이 열립니다.');sfx('door')}ui()}
 function closeDoor(){lift.out=false;if(lift.st=='open')lift.wait=min(lift.wait,camOut>.02?2:.1)}
 function run(dt){const L=lift;
- if(L.st=='idle'){if(L.calls.size){L.dir=pick();if(!L.dir){L.calls.clear();return}L.st='move';L.to=-1;talk(L.dir>0?'올라갑니다.':'내려갑니다.');ui()}else L.dir=0}
+ if(L.st=='idle'){if(L.calls.size){L.dir=pick();if(!L.dir){L.calls.clear();return}L.st='move';L.to=-1;L.halt=false;talk(L.dir>0?'올라갑니다.':'내려갑니다.');ui()}else L.dir=0}
  else if(L.st=='opening'){L.door=min(1,L.door+dt/OPEN);if(L.door==1){L.st='open';L.wait=5;ui()}}
  else if(L.st=='open'){if(!L.out&&!L.hold&&(L.wait-=dt)<=0&&camOut<.05){L.st='closing';talk('문이 닫힙니다.');sfx('door');ui()}}
  else if(L.st=='closing'){if(L.hold){L.st='opening';sfx('door');return}L.door=max(0,L.door-dt/OPEN);if(!L.door){L.st='idle';sfx('shut');L.dir=L.calls.size?L.dir:0;ui()}}
  else{const a=ACC[opt.speed],c=a*.45,need=brakeD();let to=-1;for(const f of L.calls){const d=(yOf(f)-L.y)*L.dir;if((d>=need-.02||(f==L.to&&d>=0))&&(to<0||d<abs(yOf(to)-L.y)))to=f}
-  if(to>=0)L.to=to;const d=(yOf(L.to)-L.y)*L.dir,want=min(SPEED[opt.speed],sqrt(2*a*max(0,d)+c*c)-c),s=abs(L.v);
+  // 가던 층이 취소되고 앞에 부른 층이 없으면, 부드럽게 설 수 있는 가장 가까운 층에 선다
+  if(to<0&&(L.halt||L.to<0))for(let f=0;f<N;f++){const d=(yOf(f)-L.y)*L.dir;if(d>=need-.02&&(L.to<0||d<(yOf(L.to)-L.y)*L.dir))L.to=f}
+  L.halt=false;if(to>=0)L.to=to;const d=(yOf(L.to)-L.y)*L.dir,want=min(SPEED[opt.speed],sqrt(2*a*max(0,d)+c*c)-c),s=abs(L.v);
   L.v=L.dir*min(want,s+a*dt*clamp(.35+s*.8,.35,1));L.y+=L.v*dt;
   const f=clamp(Math.round(L.y/H)+LOW,0,TOP);if(f!=L.f){L.f=f;sfx('pass');ui()}
-  if((yOf(L.to)-L.y)*L.dir<.004){L.y=yOf(L.to);L.v=0;L.f=L.to;L.calls.delete(L.to);const d=L.dir;L.dir=pick();sfx(d>0?'up':'down');L.st='opening';talk(`${full(L.f)}, ${FLOORS[L.f][1]}입니다. 문이 열립니다.`);sfx('door',.9);ui()}}}
+  if((yOf(L.to)-L.y)*L.dir<.004){L.y=yOf(L.to);L.v=0;L.f=L.to;if(!L.calls.has(L.f)&&L.calls.size){L.st='idle';return}L.calls.delete(L.to);const d=L.dir;L.dir=pick();sfx(d>0?'up':'down');L.st='opening';talk(`${full(L.f)}, ${FLOORS[L.f][1]}입니다. 문이 열립니다.`);sfx('door',.9);ui()}}}
 let ledF='',lastHall=LOW;
 function pose(){cab.position.y=lift.y;const o=smooth(lift.door);for(const d of cabDoor){d.position.x=d.q*(W/2+o*(W-.12));d.position.z=-1.25-.1*o}
  // 문짝이 겹쳐 들어가는 만큼 옆으로 숨긴다
@@ -208,7 +214,7 @@ function audio(){loud();if(!spoke&&window.speechSynthesis){spoke=true;try{const 
 const tone=(hz,at,len,g,type='sine',to=out)=>{const t=ac.currentTime+at,o=ac.createOscillator(),q=ac.createGain();o.type=type;o.frequency.value=hz;q.gain.setValueAtTime(0,t);q.gain.linearRampToValueAtTime(g,t+.012);q.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(q).connect(to);o.start(t);o.stop(t+len+.05)};
 const hiss=(at,len,hz,g,q=1)=>{const t=ac.currentTime+at,n=ac.createBufferSource(),f=ac.createBiquadFilter(),v=ac.createGain();n.buffer=noiseBuf;f.type='bandpass';f.frequency.value=hz;f.Q.value=q;v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+len*.2);v.gain.linearRampToValueAtTime(g*.7,t+len*.75);v.gain.linearRampToValueAtTime(0,t+len);n.connect(f).connect(v).connect(out);n.start(t,Math.random()*2,len+.05)};
 function sfx(k,at=0){if(!ac)return;
- if(k=='tap')tone(880,0,.12,.12);if(k=='pass')tone(660,0,.07,.025);
+ if(k=='tap')tone(880,0,.12,.12);if(k=='off')tone(523,0,.16,.12);if(k=='pass')tone(660,0,.07,.025);
  if(k=='up'||k=='down')for(const[h,a]of k=='up'?[[1047,0]]:[[1047,0],[784,.34]]){tone(h,a,1.3,.2);tone(h*2,a,.7,.05)}
  if(k=='door'){hiss(at,OPEN,520,.1);tone(150,at,OPEN*.9,.035,'triangle')}if(k=='shut'){hiss(0,.14,240,.3);tone(130,0,.16,.12)}}
 // 천천히 흐르는 엘리베이터 음악
@@ -251,7 +257,7 @@ const phone=matchMedia('(max-width:639px),(max-height:500px)');
 function order(){const n=phone.matches?6:4;document.querySelectorAll('#keys button').forEach(b=>{const f=+b.dataset.f;b.style.order=(N/n-1-floor(f/n))*n+f%n})}phone.addEventListener('change',()=>{order();size()});order();
 const keyB=[...document.querySelectorAll('#keys button')].sort((a,b)=>a.dataset.f-b.dataset.f);
 function ui(){const L=lift,[lab,name]=FLOORS[L.f],d=L.st=='move'?L.dir:L.calls.size?pick():0;
- keyB.forEach((b,f)=>{b.classList.toggle('lit',L.calls.has(f));b.classList.toggle('here',L.f==f)});
+ keyB.forEach((b,f)=>{b.classList.toggle('lit',L.calls.has(f));b.setAttribute('aria-pressed',L.calls.has(f));b.classList.toggle('here',L.f==f)});
  $('num').textContent=lab;$('up').classList.toggle('on',d>0);$('dn').classList.toggle('on',d<0);$('led').setAttribute('aria-label',`지금 ${full(L.f)}${d>0?', 올라가는 중':d<0?', 내려가는 중':''}`);
  $('where').textContent=`${full(L.f)} ${name}`;
  $('hint').textContent=L.st=='move'?(L.dir>0?'올라가고 있어요':'내려가고 있어요'):L.st=='open'?(L.out?'화면을 밀어 둘러보세요':'문이 열렸어요'):L.st=='opening'?'문이 열리고 있어요':L.st=='closing'?'문이 닫히고 있어요':'가고 싶은 층을 눌러 주세요';
