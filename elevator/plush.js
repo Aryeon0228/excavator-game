@@ -83,21 +83,34 @@ for(let i=-8;i<=8;i++){const t=i/8;k.ball(t*.083,.866+t*t*.03,.285+.085*Math.sqr
 k.ball(0,1.008,.372,.068,'#675b50',1,.75,.5).ball(-.02,1.028,.398,.014,'#8b7f73',1.5,.6,.4);
 for(const q of[-1,1])k.ball(q*E[0],E[1],.279,.032,'#1b191a').ball(q*E[0]+.01,E[1]+.013,.306,.009,'#fff');
 return k}
-// 작은 펭귄 인형. 이마 털이 부리까지 뾰족하게 내려오고, 날개는 옆으로 뻗고, 머리에 까만 고리가 있다
+// 작은 펭귄 인형. 머리부터 엉덩이까지 조롱박처럼 이어지고, 이마 털이 부리까지 내려온다. 발바닥은 앞을 본다
 function pengKit(k){
-const D='#544c57',DR=['#4b444e','#5a525d','#443d47'],DT=['#7b717d','#6c636f','#877c88'],W='#f0e9db',WR=['#e9e1d2','#efe8da','#e2dacb'],WT=['#fffcf3','#faf5e9','#fffef9'];
-const{V,blob,limb}=plushTools(k,23,D,DR,DT);
-const oval=(x,y,a,b,w,h)=>((x-a)/w)**2+((y-b)/h)**2<1;
-const face=p=>p.z>.02&&((oval(Math.abs(p.x),p.y,.148,.745,.13,.15)&&Math.abs(p.x)>.022+Math.max(0,p.y-.72)*.42)||(p.y<.67&&Math.abs(p.x)<.2)),front=p=>p.z>-.03+Math.abs(p.x)*.25;
-const two=(f)=>({col:p=>f(p)?W:D,R:p=>f(p)?WR:DR,T:p=>f(p)?WT:DT}),E=[.138,.768],eye=p=>p.z>.1&&Math.hypot(Math.abs(p.x)-E[0],p.y-E[1])<.026;
-blob([0,.32,0],[.262,.3,.215],1500,.06,{...two(front),wide:.0085});
-blob([0,.55,0],[.185,.15,.16],900,.055,{...two(p=>front(p)&&Math.abs(p.x)<.18),wide:.0085});
-for(const q of[-1,1])limb([q*.13,.55,-.01],[q*.5,.42,.07],.075,.066,520,.05);
-blob([0,.775,.01],[.275,.225,.225],1900,.055,{...two(face),wide:.0085,skip:eye,flow:p=>face(p)?V(p.x*4-Math.sign(p.x)*.35,(p.y-.8)*2-.35,-.2).normalize():p.z>.05&&p.y>.72?V(p.x*1.2,-1,.35).normalize():V(p.x*2,-.7,p.z*2).normalize()});
-for(const q of[-1,1]){k.ball(q*E[0],E[1],.2,.022,'#1d1a1e').ball(q*E[0]+.006,E[1]+.009,.22,.006,'#fff');
- // 가운데에 꿰맨 줄이 있는 납작하고 뾰족한 발
- const a=q*.75,s=Math.sin(a),c=Math.cos(a),x=q*.2,z=.23;k.add(Kit.S,'#ee7f45',x,.055,z,a,[.078,.052,.125]).add(Kit.S,'#ee7f45',x+s*.075,.052,z+c*.075,a,[.045,.036,.085]).add(Kit.S,'#c9612f',x+s*.03,.084,z+c*.03,a,[.006,.026,.1])}
-// 넓적한 부리
-k.ball(0,.692,.25,.078,'#f0884c',1,.5,.8).ball(0,.68,.29,.05,'#ee8347',1,.5,.8);for(let i=-6;i<=6;i++){const t=i/6;k.ball(t*.072,.672+t*t*.012,.25+.085*Math.sqrt(1-t*t*.8),.006,'#b95c30',1.6,.7,1)}
-k.add(new THREE.TorusGeometry(.026,.009,8,18),'#24222b',0,1.005,.07,.2,[1,1,1],-.5);
+const D='#544d54',DR=['#4a434a','#585157','#433d43'],DT=['#7a7278','#6b6369','#878086'],W='#f0eadd',WR=['#e9e2d4','#efe9dc','#e3dccf'],WT=['#fffdf6','#faf6ec','#fffefa'];
+const{V,mix,rnd,push,lock,limb}=plushTools(k,23,D,DR,DT);
+// [높이, 반너비, 앞쪽 두께, 뒤쪽 두께]
+const T=[[0,.21,.23,.2],[.03,.268,.287,.255],[.1,.302,.315,.285],[.2,.305,.308,.29],[.3,.285,.274,.276],[.4,.25,.235,.25],[.5,.214,.203,.223],[.57,.203,.188,.212],[.63,.219,.192,.216],[.7,.245,.206,.228],[.78,.257,.209,.232],[.86,.244,.195,.223],[.93,.203,.158,.186],[.98,.137,.105,.123],[1.008,.055,.042,.048]],TOP=1.008;
+// 표 사이를 매끄럽게 잇는다
+const at=y=>{let i=1;while(i<T.length-1&&T[i][0]<y)i++;const a=T[i-1],b=T[i],o=T[Math.max(0,i-2)],e=T[Math.min(T.length-1,i+1)],h=b[0]-a[0],t=Math.min(1,Math.max(0,(y-a[0])/h));return[1,2,3].map(j=>{const m0=(b[j]-o[j])/(b[0]-o[0])*h,m1=(e[j]-a[j])/(e[0]-a[0])*h,u=t*t,v=u*t;return(2*v-3*u+1)*a[j]+(v-2*u+t)*m0+(3*u-2*v)*b[j]+(v-u)*m1})};
+const skin=(a,y)=>{const[w,f,b]=at(y),c=Math.cos(a),s=Math.sin(a);return V(c*w,y,s*(s>0?f:b))},nor=(a,y)=>{const u=skin(a+.02,y).sub(skin(a-.02,y)),v=skin(a,Math.min(TOP,y+.012)).sub(skin(a,Math.max(0,y-.012)));return v.cross(u).normalize()},faceZ=(x,y)=>{const[w,f]=at(y);return f*Math.sqrt(Math.max(0,1-(x/w)**2))};
+const white=p=>{const x=Math.abs(p.x),y=p.y;if(y>.665)return p.z>.025&&((x-.15)/.138)**2+((y-.735)/.152)**2<1&&x>.02+Math.max(0,y-.735)**1.25*.75;return p.z>.025+.15*Math.max(0,(.42-y)/.42)};
+const EX=.127,EY=.782,eye=p=>p.z>.08&&Math.hypot(Math.abs(p.x)-EX,(p.y-EY)*.85)<.027;
+const N=56,M=50;for(let j=0;j<M;j++)for(let i=0;i<N;i++){const g=i/N*6.2832,h=(i+1)/N*6.2832,y=j/M*TOP,z=(j+1)/M*TOP,q=[[g,y],[h,y],[h,z],[g,z]].map(([a,y])=>[skin(a,y),nor(a,y)]);for(const t of[[0,2,1],[0,3,2]]){const c=white(q[t[0]][0].clone().add(q[t[1]][0]).add(q[t[2]][0]).divideScalar(3))?W:D;for(const e of t)push(q[e][0],q[e][1],c)}}
+// 털은 정수리에서 퍼져 내려오고, 얼굴에서는 부리 둘레로 갈라진다
+const fur=(a,y,len)=>{const p=skin(a,y);if(eye(p)||(p.z>.1&&Math.hypot(p.x,(p.y-.695)*1.2)<.055))return;const w=white(p),n=nor(a,y);let f;if(w&&y>.6)f=V(p.x*5,(y-.74)*3-.35,-.3);else if(y>.68&&p.z>.06)f=V(p.x*1.5,-1,.45);else f=V(p.x*(p.z<0?.9:.3),-1,p.z*.4);lock(p,n,f.normalize(),len,w?.0078:.0074,w?WR:DR,w?WT:DT)};
+for(let i=0,c=0;c<5000&&i<20000;i++){const y=rnd()*TOP;if(rnd()>at(y)[0]/.31)continue;c++;fur(rnd()*6.2832,y,y>.62?.042:.046)}
+for(let i=0;i<260;i++){const a=rnd()*6.2832,r=Math.sqrt(rnd())*.13;lock(V(Math.cos(a)*r,1.008-r*r*2.2,Math.sin(a)*r*.8),V(Math.cos(a)*r*4,1,Math.sin(a)*r*4).normalize(),V(Math.cos(a),-.2,Math.sin(a)),.036,.0074)}
+// 옆으로 뻗은 날개
+for(const q of[-1,1])limb([q*.14,.455,-.01],[q*.485,.475,.045],.07,.07,760,.043);
+// 수놓은 눈: 실이 한 땀씩 지나간다
+for(const q of[-1,1]){const z=faceZ(EX,EY)+.012,ry=q*.62,c=Math.cos(ry),s=Math.sin(ry);k.add(Kit.S,'#1b191b',q*EX,EY,z,ry,[.0215,.026,.011]);for(let i=-3;i<=3;i++){const h=.023*Math.sqrt(1-(i/4)**2);k.add(new THREE.SphereGeometry(1,8,8),i%2?'#2d2a2e':'#232023',q*EX+c*i*.0052+s*.0095,EY,z-s*i*.0052+c*.0095,ry,[.0024,h,.0024])}}
+// 둥근 고깔 부리와 가운데 꿰맨 줄
+const bz=faceZ(0,.7)-.03,beak=(u,a)=>{const r=Math.pow(1-u**2.1,.62);return V(Math.cos(a)*.073*r,.7+Math.sin(a)*(.058*r)-u*u*.008,bz+u*.125)};
+for(let j=0;j<12;j++)for(let i=0;i<28;i++){const a=i/28*6.2832,b=(i+1)/28*6.2832,u=j/12,v=(j+1)/12,q=[[u,a],[u,b],[v,b],[v,a]].map(e=>beak(...e)),n=(e,a,u)=>V(Math.cos(a)*(1-u*.8),Math.sin(a)*(1-u*.8)+.05,.15+u).normalize(),m=[n(0,a,u),n(0,b,u),n(0,b,v),n(0,a,v)];for(const e of[0,1,2,0,2,3])push(q[e],m[e],Math.sin(a+.1)<-.05?'#ea8a55':'#f0935d')}
+const DOT=new THREE.SphereGeometry(1,8,6);for(const q of[-1,1])for(let i=0;i<10;i++){const p=beak(.99-i*.088,q>0?0:Math.PI);k.add(DOT,'#b8623a',p.x+q*.0008,p.y-.001,p.z+.0012,0,[.0052,.0032,.0045])}
+// 발: 양 끝이 뾰족한 도톰한 쿠션, 위쪽에 발가락 주름 두 줄
+const pad=new THREE.SphereGeometry(1,30,20),pp=pad.attributes.position;for(let i=0;i<pp.count;i++){const x=pp.getX(i);pp.setY(i,pp.getY(i)*(1-.3*x*x));pp.setZ(i,pp.getZ(i)*(1-.25*x*x))}pad.computeVertexNormals();
+for(const q of[-1,1]){const ry=q*.42,rx=-.42,rz=q*.2,C=V(q*.178,.083,.315),E=new THREE.Euler(rx,ry,rz),S=[.132,.074,.05],put=(x,y,o)=>V(x*S[0],y*(1-.3*x*x)*S[1],(1-.25*x*x)*Math.sqrt(Math.max(0,1-x*x-y*y))*S[2]+o).applyEuler(E).add(C);
+ k.add(pad,'#f0905a',C.x,C.y,C.z,ry,S,rx,rz);for(const e of[-.3,.3])for(let i=0;i<=8;i++){const t=i/8,p=put(e*(1-t*.35),.88-t*.62,.0005);const w=mix(.0052,.002,t);k.add(DOT,'#c56b3e',p.x,p.y,p.z,0,[w,w,w])}}
+// 머리 위 까만 끈 고리
+k.add(new THREE.TorusGeometry(.024,.0085,8,20),'#24222a',0,1.018,.01,.25,[1,.9,1.5],-.25);
 return k}
