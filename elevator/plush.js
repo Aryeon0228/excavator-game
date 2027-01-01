@@ -44,11 +44,11 @@ line([[.15,1.125],[.163,1.15],[.185,1.156],[.2,1.143]],.0016,.0012,'#f7f4ec',.04
 // 아래로 처진 부리
 const wz=front(0,1.02);for(let i=0;i<9;i++){const t=i/8;k.ball(.012*t,1.045-t*.118,wz+.035+Math.sin(t*2.3)*.06,mix(.05,.02,t**1.6),'#93592c',1,1.05,1)}
 // 어깨에 달린 납작한 날개
-for(const q of[-1,1]){const L=.45,p0=V(q*.31,.82,.05),d=V(q*.5,-.86,.14).normalize(),w=V(.88*q,.46,0),wing=(t,a)=>{const r=.028+.075*Math.sin(Math.min(1,t*1.02)**1.5*Math.PI*.93)**.8;return p0.clone().addScaledVector(d,t*L).addScaledVector(w,Math.cos(a)*r).add(V(0,0,Math.sin(a)*(.022+r*.3)))};
+for(const q of[-1,1]){k.part(q<0?0:1);const L=.45,p0=V(q*.31,.82,.05),d=V(q*.5,-.86,.14).normalize(),w=V(.88*q,.46,0),wing=(t,a)=>{const r=.028+.075*Math.sin(Math.min(1,t*1.02)**1.5*Math.PI*.93)**.8;return p0.clone().addScaledVector(d,t*L).addScaledVector(w,Math.cos(a)*r).add(V(0,0,Math.sin(a)*(.022+r*.3)))};
  for(let j=0;j<9;j++)for(let i=0;i<12;i++){const a=i*.5236,b=a+.5236,A=wing(j/9,a),B=wing(j/9,b),D=wing((j+1)/9,a),E=wing((j+1)/9,b),n=w.clone().multiplyScalar(Math.cos(a+.26)).add(V(0,0,Math.sin(a+.26))).normalize();tri(A,B,E,n,'#b9b8ac');tri(A,E,D,n,'#b9b8ac')}
  for(let i=0;i<620;i++){const a=rnd()*6.2832;tuft(wing(rnd(),a),w.clone().multiplyScalar(Math.cos(a)*.6).add(V(0,0,Math.sin(a))).normalize(),.045,.012)}}
 // 발가락이 셋인 갈색 발
-for(const q of[-1,1]){const x=q*.25,z=.33;k.ball(x,.075,z-.04,.1,'#875029',.95,.72,1.05);for(const t of[-1,0,1])k.ball(x+q*.03+t*.066,.078+(t?0:.008),z+.065-(t?.018:0),.05,'#8f5830',.86,1.05,1.15)}
+for(const q of[-1,1]){k.part(q<0?2:3);const x=q*.25,z=.33;k.ball(x,.075,z-.04,.1,'#875029',.95,.72,1.05);for(const t of[-1,0,1])k.ball(x+q*.03+t*.066,.078+(t?0:.008),z+.065-(t?.018:0),.05,'#8f5830',.86,1.05,1.15)}
 return k}
 // 털인형을 만드는 도구: 털 한 가닥, 털 난 공, 털 난 팔다리
 function plushTools(k,seed,SKIN,ROOT,TIP){
@@ -72,9 +72,9 @@ const SKIN='#aaa199',ROOT=['#a59c94','#9a9189','#aea59c'],TIP=['#dcd4ca','#cec6b
 const{V,mix,blob,limb}=plushTools(k,11,SKIN,ROOT,TIP);
 const H=[0,1.05,.03],E=[.08,1.14],near=(p,x,y,r)=>p.z>.12&&Math.hypot(p.x-x,p.y-y)<r;
 blob([0,.38,-.02],[.3,.39,.25],1400,.09,{col:'#988f87',R:R2,T:T2});blob([0,.72,0],[.2,.17,.17],460,.085,{col:'#988f87',R:R2,T:T2});
-for(const q of[-1,1]){limb([q*.15,.79,.03],[q*.52,.24,.3],.1,.135,760,.085);limb([q*.16,.145,.02],[q*.33,.14,.72],.15,.135,760,.085);blob([q*.335,.17,.7],[.13,.16,.1],420,.07)}
+for(const q of[-1,1]){k.part(q<0?0:1);limb([q*.15,.79,.03],[q*.52,.24,.3],.1,.135,760,.085);k.part(q<0?2:3);limb([q*.16,.145,.02],[q*.33,.14,.72],.15,.135,760,.085);blob([q*.335,.17,.7],[.13,.16,.1],420,.07)}
 // 머리털은 얼굴 가운데에서 바깥으로 눕는다
-blob(H,[.285,.285,.26],1500,.075,{skip:p=>near(p,0,.965,.125)||near(p,E[0],E[1]+.01,.052)||near(p,-E[0],E[1]+.01,.052),flow:p=>V(p.x*3,(p.y-1.06)*3,-.5).normalize()});
+k.part(-1);blob(H,[.285,.285,.26],1500,.075,{skip:p=>near(p,0,.965,.125)||near(p,E[0],E[1]+.01,.052)||near(p,-E[0],E[1]+.01,.052),flow:p=>V(p.x*3,(p.y-1.06)*3,-.5).normalize()});
 for(const q of[-1,1]){blob([q*.285,1.285,-.01],[.125,.125,.07],460,.062,{flow:p=>V(p.x-q*.2,p.y-1.24,0).normalize()});k.ball(q*.285,1.28,.036,.082,'#8d8580',1,1,.45)}
 // 주둥이, 코, 벌린 입
 const CR=['#ddd6c7','#e6e0d3'],CT=['#f3efe5','#ece7da','#f8f5ec'];

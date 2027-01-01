@@ -9,6 +9,8 @@ class Kit{
  cyl(x,y,z,r,h,c,r2=r,n=20){return this.add(new THREE.CylinderGeometry(r2,r,h,n),c,x,y+h/2,z)}
  ball(x,y,z,r,c,a=1,b=1,d=1){return this.add(Kit.S,c,x,y,z,0,[r*a,r*b,r*d])}
  tor(x,y,z,r,t,c,rx=0,ry=0){return this.add(new THREE.TorusGeometry(r,t,10,32),c,x,y,z,ry,[1,1,1],rx)}
+ // 여기부터 어느 팔다리인지 적어 둔다(움직이는 인형에서만 쓴다)
+ part(i){(this.parts||(this.parts=[])).push([this.p.length/3,i])}
  geo(){const g=new THREE.BufferGeometry();for(const[k,a]of[['position',this.p],['normal',this.n],['color',this.c]])g.setAttribute(k,new THREE.Float32BufferAttribute(a,3));return g}
  mesh(o={}){return new THREE.Mesh(this.geo(),new THREE.MeshBasicMaterial({vertexColors:true,...o}))}
 }
