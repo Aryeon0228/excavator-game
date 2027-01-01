@@ -116,8 +116,8 @@ function step(dt){left=min(left+dt,.05);const n=Math.floor(left/H);left-=n*H;
 /* ---------- 손으로 들기 ---------- */
 const ray=new THREE.Raycaster(),inv=new THREE.Matrix4(),aim=(x,y,cam)=>{ray.setFromCamera(t1.set(x/innerWidth*2-1,1-y/innerHeight*2,0),cam);inv.copy(G.matrixWorld).invert();return ray.ray.clone().applyMatrix4(inv)};
 // 손가락 아래에 있는 인형과 잡힌 자리. 멀리서도 잡히도록 작게 보이면 넉넉히 본다
-function pick(x,y,cam){const r=aim(x,y,cam);let best=null;const slack=24*2*Math.tan(cam.fov*Math.PI/360)*cam.position.distanceTo(G.position)/innerHeight/size*.6;
- for(const d of dolls)if(!d.hold)for(const b of d.balls){where(d,b.m,t2);const s=r.closestPointToPoint(t2,V(0,0,0)),e=s.distanceTo(t2)-b.r;if(e>slack)continue;const z=r.origin.distanceTo(t2)-b.r+max(0,e)*20;if(!best||z<best.z)best={z,d,b,s:s.clone(),c:t2.clone()}}
+function pick(x,y,cam,all=dolls){const r=aim(x,y,cam);let best=null;const slack=24*2*Math.tan(cam.fov*Math.PI/360)*cam.position.distanceTo(G.position)/innerHeight/size*.6;
+ for(const d of all)if(!d.hold)for(const b of d.balls){where(d,b.m,t2);const s=r.closestPointToPoint(t2,V(0,0,0)),e=s.distanceTo(t2)-b.r;if(e>slack)continue;const z=r.origin.distanceTo(t2)-b.r+max(0,e)*20;if(!best||z<best.z)best={z,d,b,s:s.clone(),c:t2.clone()}}
  return best}
 // 아직 움직이지 않았으면 들지 않고 기다린다
 function grab(x,y,cam){const h=pick(x,y,cam);if(!h)return null;const{d,b}=h;let m=b.m;if(b.body){const p=h.s.sub(h.c).clampLength(0,b.r*.9).add(h.c).sub(d.c).applyQuaternion(d.q.clone().invert()).add(CEN);m=mixOf(p)}
@@ -141,20 +141,24 @@ const keepIn=p=>{p.x=clamp(p.x,PC.x-2,PC.x+2);p.z=clamp(p.z,PC.z+.75,PC.z+1.7);r
 // 화면을 마주 보는 세로 면에서 손가락이 가리키는 곳
 const facing=(x,y,cam,c)=>{const r=aim(x,y,cam);return r.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(V(r.direction.x,0,r.direction.z).normalize(),c),V(0,0,0))};
 const many=(g,m,n)=>{const o=new THREE.InstancedMesh(g,m,n);o.frustumCulled=false;o.count=0;G.add(o);return o},gm=new THREE.Matrix4(),gq=new THREE.Quaternion(),gs=V(1,1,1),gp=V(0,0,0);
-const FN=150,foams=[],airs=[],foamM=many(new THREE.SphereGeometry(1,12,9),new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.45,emissive:'#dfeaf2',emissiveIntensity:.28}),FN*2);foamM.receiveShadow=true;
+const FN=150,foams=[],airs=[],foamM=many(new THREE.SphereGeometry(1,12,9),new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.45,emissive:'#dfeaf2',emissiveIntensity:.28}),FN*5);foamM.receiveShadow=true;
 const airM=many(new THREE.SphereGeometry(1,14,10),new THREE.MeshStandardMaterial({color:'#f2fbff',roughness:.05,transparent:true,opacity:.42,emissive:'#bfe4f5',emissiveIntensity:.3,depthWrite:false}),70);
 const SN=150,rainM=many(new THREE.SphereGeometry(1,6,5),new THREE.MeshStandardMaterial({color:'#e4f8ff',roughness:.1,emissive:'#8fd2ee',emissiveIntensity:.5,transparent:true,opacity:.8}),SN);
 const wand=new THREE.Group();wand.visible=false;G.add(wand);{const w=std('#f7f7f4',.35),b=std('#5fb8e0',.4);put(new THREE.CylinderGeometry(.1,.17,.07,32),w,0,.035,0,0,wand);put(new THREE.CylinderGeometry(.155,.155,.015,32),b,0,-.004,0,0,wand);const h=put(new THREE.CylinderGeometry(.034,.042,.5,16),w,.2,.17,0,0,wand);h.rotation.z=-1.05;put(new THREE.SphereGeometry(.042,14,10),b,.417,.294,0,0,wand)}
 function makeRing([a,b,c]){const g=new THREE.Group(),A=std(c,.35),W=std('#fbfaf5',.35);for(let i=0;i<8;i++)put(new THREE.TorusGeometry(1,.3,14,8,Math.PI/4),i%2?W:A,0,0,0,0,g).rotation.set(-Math.PI/2,0,i*Math.PI/4);g.userData.s=[a,(a+b)/2*.95,b];g.visible=false;g.k=0;G.add(g);return g}
 let rain=null,clean=0,popT=0;
+// 함께 씻길 수 있는 오리. 인형처럼 뼈 하나와 공 하나로 본다
+const toys=[],wash=()=>[...dolls,...toys],headOf=d=>d.toy?d.p[0]:d.p[4];
+function addToy(m){const k=m.scale.x/size,t={toy:true,m,at:V(0,.03,.05),p:[V(0,0,0)],bones:[{position:V(0,0,0),quaternion:new THREE.Quaternion()}],K:{hs:[.57*k,.64*k,.58*k]},seat:2,care:0};t.balls=[{m:[[0,1]],r:.6*k,bone:0,head:true}];toys.push(t);return t}
+function follow(t){const b=t.bones[0];G.worldToLocal(b.position.copy(t.at).applyQuaternion(t.m.quaternion).multiplyScalar(t.m.scale.x).add(t.m.position));b.quaternion.copy(G.quaternion).invert().multiply(t.m.quaternion);t.p[0].copy(b.position)}
 const amount=d=>foams.reduce((s,f)=>s+(!d||f.d===d?f.to:0),0)/5.2;
-function press(tool,x,y,cam){if(tool=='hold')return grab(x,y,cam);if(tool=='foam'){if(!pick(x,y,cam))return null;const h={tool,x,y,last:null};slide(h,x,y,cam);return h}
+function press(tool,x,y,cam){if(tool=='hold')return grab(x,y,cam);if(tool=='foam'){if(!pick(x,y,cam,wash()))return null;const h={tool,x,y,last:null,go:0};slide(h,x,y,cam);return h}
  if(rain)return null;const h=rain={tool,at:V(0,0,0),to:null};slide(h,x,y,cam);h.at.copy(h.to);return h}
-function slide(h,x,y,cam){if(h.tool=='shower'){let c=null;for(const d of dolls)if(d.seat==2){const q=facing(x,y,cam,d.p[4]);if(!q)continue;const e=hypot(q.x-d.p[4].x,q.z-d.p[4].z);if(!c||e<c.e)c={e,q}}if(c){h.to=c.q;h.to.y=clamp(c.q.y+.42,WY+.75,2.35)}else if(!h.to)h.to=V(PC.x,1.2,PC.z+1);return}
- const g=pick(x,y,cam);if(!g){h.last=null;return}const{d,b}=g,r=aim(x,y,cam),c=g.c,e=g.s.distanceTo(c),p=g.s.clone().addScaledVector(r.direction,-Math.sqrt(max(0,b.r*b.r-e*e)));
- const go=h.last&&h.who===d?min(.3,p.distanceTo(h.last)):.02;h.sum=(h.sum||0)+go;
+function slide(h,x,y,cam){if(h.tool=='shower'){let c=null;for(const d of wash())if(d.seat==2){const o=headOf(d),q=facing(x,y,cam,o);if(!q)continue;const e=q.distanceTo(o)+(d.toy&&!foams.some(f=>f.d===d)?.3:0);if(!c||e<c.e)c={e,q}}if(c){h.to=c.q;h.to.y=clamp(c.q.y+.42,WY+.75,2.35)}else if(!h.to)h.to=V(PC.x,1.2,PC.z+1);return}
+ const g=pick(x,y,cam,wash());if(!g){h.last=null;return}const{d,b}=g,r=aim(x,y,cam),c=g.c,e=g.s.distanceTo(c),p=g.s.clone().addScaledVector(r.direction,-Math.sqrt(max(0,b.r*b.r-e*e)));
+ const go=h.last&&h.who===d?min(.3,p.distanceTo(h.last)):.02;h.sum=(h.sum||0)+go;if(h.last)h.go+=go;
  // 문지르는 손을 따라 머리가 흔들린다
- if(h.last&&h.who===d){t1.subVectors(p,h.last).clampLength(0,.1);d.p[4].addScaledVector(t1,b.head?.09:.03)}
+ if(h.last&&h.who===d){t1.subVectors(p,h.last).clampLength(0,.1);if(d.toy)d.rub=(d.rub||0)+t1.x*1.6;else d.p[4].addScaledVector(t1,b.head?.09:.03)}
  h.last=p;h.who=d;d.care=3;while(h.sum>.03){h.sum-=.03;lather(d,b,p,c)}}
 function lather(d,b,p,c){clean=0;const B=d.bones[b.bone];gq.copy(B.quaternion).invert();
  const mine=foams.filter(f=>f.d===d);for(const f of mine)if(f.b===b&&f.to<.1&&Math.random()<.16)f.to=min(.1,f.to*1.14);
@@ -166,20 +170,21 @@ function lather(d,b,p,c){clean=0;const B=d.bones[b.bone];gq.copy(B.quaternion).i
   o.add(t2.subVectors(c,B.position).applyQuaternion(gq));foams.push({d,b,o,s:.004,to:.032+Math.random()*.045,f:Math.random()*6})}
  if(Math.random()<.35&&airs.length<50)airs.push({p:p.clone(),s:.012+Math.random()*.03,t:0,f:Math.random()*6,l:1.6+Math.random()*1.6});
  if(performance.now()-popT>85){popT=performance.now();sound('bubble')}}
-function release(h){if(h===rain)rain=null}
-function bathe(dt){clean=max(0,clean-dt);
+// 오리를 문지르지 않고 톡 눌렀으면 그 오리를 돌려준다
+function release(h){if(h===rain)rain=null;return h.tool=='foam'&&h.who&&h.who.toy&&h.go<.06?h.who:null}
+function bathe(dt){clean=max(0,clean-dt);for(const t of toys){follow(t);t.care=max(0,t.care-dt);t.rub=(t.rub||0)*exp(-dt*7)}
  for(const d of dolls){const r=d.ring,on=d.seat==2&&!d.hold?1:0;r.k+=(on-r.k)*min(1,dt*(on?5:9));r.visible=r.k>.03;if(r.visible){r.position.set(0,.43,0).sub(CEN).applyQuaternion(d.q).add(d.c);r.quaternion.copy(d.q);r.scale.set(...r.userData.s).multiplyScalar(r.k)}
   d.wet=clamp(d.wet+dt*(d.seat==2?.5:-.06),0,1);d.m.material.color.setRGB(1-d.wet*.2,1-d.wet*.17,1-d.wet*.13)}
  const had=foams.length;if(rain&&had<16)for(const f of foams)f.to-=dt*.12;
  if(rain){rain.at.lerp(rain.to,1-exp(-dt*16));for(const f of foams){blob(f);if(hypot(gp.x-rain.at.x,gp.z-rain.at.z)<.31&&gp.y<rain.at.y+.1){f.to-=dt*(.05+.11*((f.f*7)%1));f.o.y-=dt*.03;f.d.care=3}}
   for(const d of dolls)if(hypot(d.p[4].x-rain.at.x,d.p[4].z-rain.at.z)<.35)d.p[4].y-=dt*.02}
- wand.visible=!!rain;let n=0;if(rain){wand.position.copy(rain.at);wand.rotation.y=-G.rotation.y*0;const T=performance.now()/1000;
+ wand.visible=!!rain;let n=0;if(rain){wand.position.copy(rain.at);wand.rotation.y=-G.rotation.y*0;const T=performance.now()/1000,all=wash();
   for(let i=0;i<SN;i++){const a=i*2.39996,u=Math.sqrt((i+.5)/SN),t=(T*(2.1+(i*.37%1)*.5)+i*.618)%1,w=.145*u*(1+t*.55),x=rain.at.x+Math.cos(a)*w,z=rain.at.z+Math.sin(a)*w;let low=WY;
-   for(const d of dolls){const[hx,hy,hz]=d.K.hs,q=((x-d.p[4].x)/hx)**2+((z-d.p[4].z)/hz)**2;if(q<1&&d.p[4].y<rain.at.y)low=max(low,d.p[4].y+hy*Math.sqrt(1-q))}
+   for(const d of all){const[hx,hy,hz]=d.K.hs,o=headOf(d),q=((x-o.x)/hx)**2+((z-o.z)/hz)**2;if(q<1&&o.y<rain.at.y)low=max(low,o.y+hy*Math.sqrt(1-q))}
    const y=rain.at.y-t*max(.05,rain.at.y-WY);if(y<low)continue;rainM.setMatrixAt(n++,gm.compose(gp.set(x,y,z),gq.identity(),gs.set(.0075,.055,.0075)))}}
  rainM.count=n;rainM.instanceMatrix.needsUpdate=true;
  n=0;for(let i=foams.length;i--;){const f=foams[i];if(f.d.seat!=2&&!f.d.hold)f.to-=dt*.03;f.s+=(f.to-f.s)*min(1,dt*9);if(f.to<=.006){foams.splice(i,1);continue}blob(f);const s=f.s*(1+.06*Math.sin(performance.now()/260+f.f));foamM.setMatrixAt(n++,gm.compose(gp,gq.identity(),gs.set(s,s,s)))}foamM.count=n;foamM.instanceMatrix.needsUpdate=true;
  if(had>0&&!foams.length&&rain){clean=5;sound('count');for(const d of dolls)if(d.seat==2)for(let i=0;i<9;i++)airs.push({p:d.p[4].clone().add(V((Math.random()-.5)*.7,Math.random()*.4,(Math.random()-.5)*.5)),s:.02+Math.random()*.035,t:0,f:Math.random()*6,l:2+Math.random()*1.5})}
  n=0;for(let i=airs.length;i--;){const a=airs[i];a.t+=dt;if(a.t>a.l){airs.splice(i,1);continue}a.p.y+=dt*(.12+a.s*3);a.p.x+=Math.sin(a.t*2.3+a.f)*dt*.07;const s=a.s*min(1,a.t*6);if(n<70)airM.setMatrixAt(n++,gm.compose(a.p,gq.identity(),gs.set(s,s,s)))}airM.count=n;airM.instanceMatrix.needsUpdate=true}
 const blob=f=>{const B=f.d.bones[f.b.bone];return gp.copy(f.o).applyQuaternion(B.quaternion).add(B.position)};
-return{G,dolls,build,step,press,slide,release,lift,move,drop,poke,seatAll,swim,get foam(){return amount()},get foams(){return foams},get clean(){return clean},get raining(){return!!rain},get bathing(){return dolls.some(d=>d.seat==2)},get away(){return dolls.some(d=>!d.seat&&!d.hold)}}}
+return{G,dolls,toys,addToy,build,step,press,slide,release,lift,move,drop,poke,seatAll,swim,get foam(){return amount()},get foams(){return foams},get clean(){return clean},get raining(){return!!rain},get bathing(){return dolls.some(d=>d.seat==2)},get away(){return dolls.some(d=>!d.seat&&!d.hold)}}}

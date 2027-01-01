@@ -45,15 +45,16 @@ add(new THREE.PlaneGeometry(hx*2,hz*2).rotateX(-PI/2),wm,0,WY,0,false);
 const A=5.9,B=1.25,CZ=-.95;ducks.forEach((d,i)=>{d.a=i*PI*2/3+.5;d.v=0;d.w=.2;d.px=d.pz=0;d.yaw=0;d.h=WY+d.sit;d.m.scale.setScalar(d.off)});
 function step(dt,who){uT.value+=dt;const T=uT.value;
  for(let i=0;i<N;i++){const x=(i+.5)*hx*2/N-hx;bm.position.set(x,WY+.02+sin(x*1.3+T*1.5)*.025,ROPE+sin(x*.5+T*.6)*.05);bm.rotation.z=cos(x*1.3+T*1.5)*.03;bm.updateMatrix();buoy.setMatrixAt(i,bm.matrix)}buoy.instanceMatrix.needsUpdate=true;
- ducks.forEach((d,i)=>{const sp=1.05/hypot(A*cos(d.a),B*sin(d.a));d.a+=min(.42,sp)*dt*(.9+.1*sin(T*.4+i*2));let tx=0,tz=0;
+ ducks.forEach((d,i)=>{const slow=d.slow=(d.slow??1)+((d.toy&&d.toy.care>0?0:1)-(d.slow??1))*min(1,dt*2.5),sp=slow*1.05/hypot(A*cos(d.a),B*sin(d.a));d.a+=min(.42*slow,sp)*dt*(.9+.1*sin(T*.4+i*2));let tx=0,tz=0;
   for(const q of who){const dx=A*sin(d.a)+d.px-(q.x-X),dz=CZ+B*cos(d.a)+d.pz-(q.z-Z),l=hypot(dx,dz)||1,f=max(0,2.3-l);tx+=dx/l*f*1.3;tz+=dz/l*f*1.3}
   d.px+=(tx-d.px*.8)*min(1,dt*1.6);d.pz+=(tz-d.pz*.8)*min(1,dt*1.6);
   const p=d.m.position,ox=p.x,oz=p.z;p.x=X+max(-hx+.9,min(hx-.9,A*sin(d.a)+d.px));p.z=Z+max(ROPE+.85,min(hz-.9,CZ+B*cos(d.a)+d.pz));
   const go=atan2(p.x-ox,p.z-oz);if(hypot(p.x-ox,p.z-oz)>dt*.1)d.yaw+=atan2(sin(go-d.yaw),cos(go-d.yaw))*min(1,dt*2.6);
   // 누르면 폴짝 뛰었다가 첨벙 내려온다
   const t=T*2.1+i*2,low=WY+d.sit;if(d.fly){d.v-=9.8*dt;d.h+=d.v*dt;if(d.h<=low&&d.v<0){d.fly=false;splash(p.x,p.z,45)}}else{d.v+=((low+sin(t)*.035-d.h)*34-d.v*4.2)*dt;d.h+=d.v*dt}
-  p.y=d.h;d.m.rotation.set(sin(t*.9)*.05-max(-1,min(1,d.v*.3))*.3,d.yaw,sin(t*1.3)*.06,'YXZ');
+  p.y=d.h;d.m.rotation.set(sin(t*.9)*.05-max(-1,min(1,d.v*.3))*.3,d.yaw,sin(t*1.3)*.06-max(-.3,min(.3,(d.toy&&d.toy.rub||0)*cos(d.yaw))),'YXZ');
   const u=(T*.55+i*.37)%1;d.wake.visible=!d.fly;d.wake.position.set(p.x,WY+.02,p.z);d.wake.scale.setScalar(.6+u*.55);d.wake.material.opacity=(1-u)*.5})}
 const ray=new THREE.Raycaster(),q1=new THREE.Vector3(),q2=new THREE.Vector3();
-function tap(x,y,cam){ray.setFromCamera(q1.set(x/innerWidth*2-1,1-y/innerHeight*2,0),cam);let b=null;for(const d of ducks){q1.copy(d.m.position);q1.y+=.35;const l=ray.ray.closestPointToPoint(q1,q2).distanceTo(q1),z=q2.distanceTo(cam.position);if(l<.95&&(!b||z<b.z))b={d,z}}if(!b)return false;if(!b.d.fly){b.d.fly=true;b.d.v=4.2;splash(b.d.m.position.x,b.d.m.position.z,16)}quack();return true}
-return{G,ducks,step,tap}}
+function tap(x,y,cam){ray.setFromCamera(q1.set(x/innerWidth*2-1,1-y/innerHeight*2,0),cam);let b=null;for(const d of ducks){q1.copy(d.m.position);q1.y+=.35;const l=ray.ray.closestPointToPoint(q1,q2).distanceTo(q1),z=q2.distanceTo(cam.position);if(l<.95&&(!b||z<b.z))b={d,z}}if(!b)return false;jump(b.d);return true}
+function jump(d){const b={d};if(!b.d.fly){b.d.fly=true;b.d.v=4.2;splash(b.d.m.position.x,b.d.m.position.z,16)}quack()}
+return{G,ducks,step,tap,jump}}
