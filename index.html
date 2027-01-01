@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#a9d3e8">
 <link rel="apple-touch-icon" href="icon.png?v=1">
 <link rel="icon" type="image/png" href="icon.png?v=1">
-<link rel="stylesheet" href="fonts.css?v=27">
+<link rel="stylesheet" href="fonts.css?v=28">
 <style>
 :root{color-scheme:light;--panel:#fff;--ink:#24211a;--sub:#5d574a;--line:#d8d3c6;--soft:#f2efe6;--main:#ffc21a;--main-h:#f2b200;--pick:#fff0c2}
 *{box-sizing:border-box;min-width:0}
@@ -59,6 +59,7 @@ button[aria-disabled=true],button.main[aria-disabled=true]{background:var(--soft
 #start{position:fixed;z-index:5;left:clamp(16px,5vw,80px);top:50%;transform:translateY(-50%);width:min(384px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:24px;display:grid;gap:24px}
 .list{display:grid;gap:8px}
 .list button{justify-content:flex-start;min-height:56px;font-size:16px}
+.trips{display:grid;grid-template-columns:1fr 1fr;gap:8px}.trips .go{padding:8px 12px;white-space:nowrap}
 .go{justify-content:flex-start;display:flex;align-items:center;gap:8px;min-height:56px;padding:8px 16px;border:1px solid var(--line);border-radius:10px;color:var(--ink);text-decoration:none;touch-action:pan-y}.go:active{background:var(--pick)}.go:focus-visible{outline:3px solid #1463c4;outline-offset:2px}
 .lab{font-size:14px;color:var(--sub);margin-bottom:8px}
 #cols{display:flex;gap:8px}
@@ -145,9 +146,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;heigh
   <h1>포크레인 작업장</h1>
   <div class="list" id="jobs"></div>
   <div><p class="lab">포크레인 색</p><div id="cols" role="radiogroup" aria-label="포크레인 색"></div></div>
-  <button class="go" id="toBig"><span data-i="pool"></span>큰 수영장에서 놀기</button>
-  <a class="go" href="elevator/"><span data-i="elevator"></span>유리 엘리베이터 타기</a>
-  <a class="go" href="laundry/"><span data-i="local_laundry_service"></span>빙글빙글 세탁실 가기</a>
+  <div><p class="lab">놀러 가기</p><div class="trips"><button class="go" id="toBig"><span data-i="pool"></span>큰 수영장</button><a class="go" href="elevator/"><span data-i="elevator"></span>엘리베이터</a><a class="go" href="laundry/"><span data-i="local_laundry_service"></span>세탁실</a><a class="go" href="stream/"><span data-i="local_florist"></span>분당천</a></div></div>
 </section>
 
 <div class="shade" id="shade" hidden></div>
@@ -166,7 +165,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;heigh
   <div class="row"><button id="again">한 번 더</button><button id="go" class="main"></button></div>
 </section>
 
-<script src="icons.js?v=27"></script>
+<script src="icons.js?v=28"></script>
 <script src="three.min.js"></script>
 <script src="elevator/rooms.js?v=2"></script>
 <script src="elevator/plush.js?v=7"></script>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>분당천 산책길</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="포크레인">
+<meta name="theme-color" content="#dbe8ec">
+<link rel="apple-touch-icon" href="../icon.png?v=1">
+<link rel="icon" type="image/png" href="../icon.png?v=1">
+<link rel="stylesheet" href="fonts.css?v=1">
+<style>
+:root{color-scheme:light;--panel:#fff;--ink:#24211a;--sub:#5d574a;--line:#d8d3c6;--main:#ffc21a;--main-h:#f2b200;--pick:#fff0c2}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#dbe8ec;color:var(--ink)}
+body,button,input,a{font:500 16px/1.5 "Game Body","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+body{word-break:keep-all;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+h1,h2{font:400 24px/1.15 "Game Title","Game Body",sans-serif;margin:0}p{margin:0}
+[hidden]{display:none!important}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+svg.i{width:24px;height:24px;fill:currentColor;flex:none;display:block}
+button,a.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;min-height:48px;padding:8px 16px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;touch-action:manipulation;text-decoration:none;white-space:nowrap}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #1463c4;outline-offset:2px}
+button.main{background:var(--main);border-color:var(--main-h);font-weight:700}
+button:active{background:var(--pick)}button:disabled{color:#8a8477;background:#f4f2ec;cursor:default}
+.panel{background:var(--panel);border-radius:10px;box-shadow:0 4px 16px #2b210c38}
+.hud{position:fixed;z-index:2}
+#top{right:16px;top:16px;display:flex;gap:8px}#top button{min-height:56px;min-width:56px}
+#say{left:16px;top:16px;max-width:calc(100% - 176px);padding:14px 18px;font-size:18px;font-weight:700;pointer-events:none}
+#bar{left:0;right:0;bottom:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);display:flex;gap:8px;padding:8px}#bar button{min-height:60px;min-width:124px}
+.shade{position:fixed;inset:0;background:#1a170f80;z-index:5}
+#menu{position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:20px 24px;display:grid;gap:12px}
+#menu label{display:grid;gap:4px}#menu input{width:100%;height:44px;accent-color:#b98700}.lab{font-size:14px;color:var(--sub);margin-bottom:8px}.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.offline{margin:0;text-align:center}#fail{padding:32px}.src{font-size:14px;color:var(--sub);text-align:center}.src a{font-size:14px;color:inherit;display:inline-block;padding:10px 4px}
+@media(max-width:639px){#bar{display:grid;grid-template-columns:1fr 1fr;width:auto;bottom:8px;left:8px;right:8px;max-width:none}#bar button{min-width:0;min-height:52px}#back{grid-column:1/-1}#top{right:8px;top:8px;gap:4px}#top button{min-height:48px;min-width:48px;padding:8px}#say{left:8px;top:8px;max-width:calc(100% - 120px);font-size:16px;padding:10px 14px}}
+@media(max-height:560px){#bar{bottom:8px;padding:4px}#bar button{min-height:48px;min-width:104px}#top{top:8px}#top button{min-height:48px;min-width:48px;padding:8px}#say{top:8px;font-size:16px;padding:10px 14px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="분당천 산책로. 손가락으로 밀면 둘러보고, 민들레를 누르면 땁니다."></canvas>
+<p id="say" class="hud panel" role="status"></p>
+<div id="top" class="hud"><button id="mute"></button><button id="set" aria-label="설정" data-i="settings"></button></div>
+<div id="bar" class="hud panel"><button id="turn"><span data-i="u_turn_left"></span>뒤돌기</button><button id="walk" class="main"></button><button id="drop"></button><button id="chase"><span data-i="sailing"></span>따라가기</button><button id="back" class="main" hidden><span data-i="undo"></span>산책로로 돌아가기</button></div>
+<div class="shade" id="shade" hidden></div>
+<section id="menu" class="panel" role="dialog" aria-label="설정" hidden>
+ <h2>설정</h2>
+ <label for="vol">소리 크기<input type="range" id="vol" min="0" max="100"></label>
+ <div><p class="lab">가고 싶은 곳</p><div class="row"><button data-s="20">산책로 처음</button><button data-s="182">서당교</button><button data-s="284">자전거 다리</button><button data-s="374">오리 가족</button></div></div>
+ <a class="btn" href="../"><span data-i="front_loader"></span>포크레인 작업장으로 가기</a>
+ <a class="btn" href="../elevator/"><span data-i="elevator"></span>유리 엘리베이터 타기</a>
+ <a class="btn" href="../laundry/"><span data-i="local_laundry_service"></span>빙글빙글 세탁실로 가기</a>
+ <p class="offline lab" hidden>인터넷 없이도 할 수 있어요</p>
+ <button id="resume" class="main"><span data-i="play_arrow"></span>계속하기</button>
+ <p class="src">지도 자료 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap 기여자</a></p>
+</section>
+<script src="icons.js?v=1"></script>
+<script src="../three.min.js"></script>
+<script src="map.js?v=1"></script>
+<script src="land.js?v=1"></script>
+<script src="walk.js?v=1"></script>
+<script src="../app.js?v=1"></script>
+</body>
+</html>
