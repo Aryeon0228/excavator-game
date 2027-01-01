@@ -77,12 +77,13 @@ function each(x,z,r,f,quiet){const i0=max(0,floor(gi(x-r))),i1=min(N-1,floor(gi(
  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const d=hypot(gx(i)-x,gx(j)-z);if(d<r&&(quiet||!onMat(gx(i),gx(j),.4)))f(j*N+i,d)}if(!quiet)refresh(i0-1,i1+1,j0-1,j1+1)}
 function addSoil(x,z,vol){let w=0;each(x,z,1.3,(k,d)=>w+=1.3-d);if(!w)return;const u=vol/(w*C*C);each(x,z,1.3,(k,d)=>{H[k]+=(1.3-d)*u;W[k]=1});touchSoil(x,z)}
 const PILE_A={x:1.2,z:12.5,r:6.5,h:3},PILE_B={x:-16,z:15.5,r:6,h:2.8},PIT={x:-16,z:0,r:2.6,d:1.4},ZONE={x:-13,z:-20,r:3.4},GARDEN={x:-29,z:-18,r:3.6};
-const POOL={x:25,z:3.5,r:7.6},WATER=1.27,DUCKPOS=[[16,-6],[15.5,14],[18,-14]];
-// 인형이 앉는 돗자리. 수영장 건너편에서 분수를 바라본다
-const SPOT={x:33,z:-5,yaw:-.96,k:1.8},onMat=(x,z,m=0)=>{const a=x-SPOT.x,b=z-SPOT.z,s=sin(SPOT.yaw),c=cos(SPOT.yaw),u=(a*c-b*s)/SPOT.k,w=(a*s+b*c)/SPOT.k;return abs(u)<1.72+m&&w>-.68-m&&w<1.5+m};
+const POOL={x:25,z:3.5,r:5.2},WATER=1.27,DUCKPOS=[[16,-6],[15.5,14],[18,-14]];
+// 네모난 큰 수영장과 그 안쪽 마루에 놓인 인형 의자. 마루 끝은 가운데에서 잰 거리 [서, 동, 북, 남]
+const BIG={x:25.5,z:-26,hx:8,hz:5.5,y:1.27,deck:1.5,edge:[9.7,9.7,10,7.2]},SPOT={x:25.5,z:-34.5,yaw:0,k:1.8};
+const onMat=(x,z,m=0)=>{const[w,e,n,s]=BIG.edge,a=x-BIG.x,b=z-BIG.z;return a>-w-m&&a<e+m&&b>-n-m&&b<s+m},inBig=(x,z)=>abs(x-BIG.x)<BIG.hx&&abs(z-BIG.z)<BIG.hz;
 const poolD=(x,z)=>hypot(x-POOL.x,z-POOL.z),inPool=(x,z)=>poolD(x,z)<POOL.r;
 // 수영장까지 친 바닥 높이
-const floorAt=(x,z)=>{const d=poolD(x,z);return d<1.7?2.2:d<7.15?.92:d<POOL.r?1.6:height(x,z)};
+const floorAt=(x,z)=>{const d=poolD(x,z);return d<1.7?2.2:d<4.75?.92:d<POOL.r?1.6:inBig(x,z)?.1:onMat(x,z)?BIG.deck:height(x,z)};
 const makePile=p=>each(p.x,p.z,p.r,(k,d)=>{H[k]=max(H[k],p.h*smooth(1-d/p.r)*(.94+noise[k]*.1));W[k]=1});
 const makePit=()=>each(PIT.x,PIT.z,PIT.r+2,(k,d)=>{H[k]=d<PIT.r?-PIT.d*smooth(min(1,(PIT.r-d)/1.3)):0;W[k]=d<PIT.r?1:W[k]*.5});
 const pitHole=()=>{let v=0;each(PIT.x,PIT.z,PIT.r,k=>v+=max(0,-H[k]),true);return v*C*C};
@@ -194,7 +195,7 @@ function stepTruck(dt){const g=truck.position;
 // 포크레인이 다가가면 울타리가 내려가고, 지나가면 다시 올라온다
 function stepFence(dt){where(pocket,v1);const bx=v1.x,bz=v1.z;fence.forEach((p,i)=>{const t=min(hypot(p.x-ex.x,p.z-ex.z)-6.2,hypot(p.x-bx,p.z-bz)-3.6)<0?1:0;if(p.h!=t){p.h=t?min(1,p.h+dt*1.6):max(0,p.h-dt*.9);p.put(p,i)}})}
 // 지나갈 수 없는 것: 트럭, 현장 사무실, 파이프 더미, 수영장, 인형 자리 [x, z, 반너비, 반길이]
-const walls=()=>[[truck.position.x,truck.position.z,3.3,6.3],[24,20,3.6,6.1],[26.4,-12,3.6,4.5],[POOL.x,POOL.z,9.2,9.2],[SPOT.x-.6,SPOT.z+.4,4.6,4.4]];
+const walls=()=>[[truck.position.x,truck.position.z,3.3,6.3],[24,20,3.6,6.1],[26.4,-12,3.6,4.5],[POOL.x,POOL.z,6.9,6.9],[BIG.x,BIG.z-1.4,11.3,10.3]];
 const bump=(o,x,z)=>max(abs(x-o[0])-o[2],abs(z-o[1])-o[3]);
 function crosses([ox,oz,w,l],ax,az,bx,bz){let a=0,b=1;for(const[p,d,o,h]of[[ax,bx-ax,ox,w],[az,bz-az,oz,l]]){if(abs(d)<1e-6){if(abs(p-o)>=h)return false;continue}const u=(o-h-p)/d,v=(o+h-p)/d;a=max(a,min(u,v));b=min(b,max(u,v))}return a<b}
 // 가는 길을 막고 있으면 모퉁이로 돌아간다
@@ -285,9 +286,9 @@ function duck(color,num){const g=grp(scene),m=plastic(color);seeThrough(m);mesh(
 const ripple=()=>{const w=new THREE.Mesh(new THREE.RingGeometry(.86,1,40).rotateX(-PI/2),new THREE.MeshBasicMaterial({color:'#fff',transparent:true,depthWrite:false}));w.visible=false;scene.add(w);return w};
 // 받침, 접시, 가운데 분수
 const LEAF=-1.2;let leaf,press=0,gush=0,leafN=0;
-const tube=(()=>{for(const[i,m]of[[0,PM.red],[1,PM.white],[2,PM.red]])lathe([[7.15-i*.16,i*.34-.06*!i],[6.99-i*.16,i*.34+.34]],m,pool,96);
- lathe([[6.5,1],[7.1,1.06],[7.48,1.3],[7.6,1.5],[7.57,1.57],[7.48,1.6],[7.39,1.57],[7.26,1.35],[7,1.04],[6.7,.93],[0,.9]],PM.rim,pool,120);
- for(const s of[-1,1]){egg(PM.foot,pool,-7.15,.06,s*1.5,.95,.14,.7,0,s*.3)}
+const tube=(()=>{for(const[i,m]of[[0,PM.red],[1,PM.white],[2,PM.red]])lathe([[4.75-i*.16,i*.34-.06*!i],[4.59-i*.16,i*.34+.34]],m,pool);
+ lathe([[4.1,1],[4.7,1.06],[5.08,1.3],[5.2,1.5],[5.17,1.57],[5.08,1.6],[4.99,1.57],[4.86,1.35],[4.6,1.04],[4.3,.93],[0,.9]],PM.rim,pool,96);
+ for(const s of[-1,1]){egg(PM.foot,pool,-4.75,.06,s*1.5,.95,.14,.7,0,s*.3)}
  egg(PM.dome,pool,0,.9,0,1.7,1.35,1.7);
  for(const[a,m]of[[-PI/2-.45,PM.ringR],[-PI/2+.2,PM.blue],[PI/2,PM.ringR],[PI/2+.65,PM.blue]]){const n=V(sin(a)*.72,.62,cos(a)*.72).normalize(),o=egg(m,pool,n.x*1.7*.99,.9+n.y*1.35*.99,n.z*1.7*.99,.27,.27,.1);o.quaternion.setFromUnitVectors(V(0,0,1),V(n.x/1.7,n.y/1.35,n.z/1.7).normalize())}
  {const f=mesh(new THREE.LatheGeometry([[.62,1.95],[.6,2.2],[.63,2.5],[.76,2.76],[1.02,2.98],[1.34,3.14],[1.55,3.22],[1.6,3.27],[1.57,3.33],[1.48,3.33],[1.2,3.2],[.95,3.08],[.6,3.02],[0,3]].map(q=>new THREE.Vector2(...q)),96),PM.orange,pool),p=f.geometry.attributes.position;
@@ -304,9 +305,9 @@ const uT={value:0};
   q.fragmentShader='varying vec2 vP;uniform float uT;\n'+q.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  float rr=length(vP),aa=atan(vP.x,vP.y)-uT*.22;vec2 w=vec2(rr*2.6,aa*7.);
  float n1=sin(w.x+sin(w.y+uT*.9)*1.3+uT*.7),n2=sin(w.x*1.7-w.y*1.0+sin(w.x*1.1-uT)*1.2);
- float ca=pow(1.-abs(n1+n2)*.5,7.);diffuseColor.rgb+=ca*.3;diffuseColor.a+=ca*.15;float ed=smoothstep(6.85,7.15,rr)+smoothstep(1.85,1.6,rr);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95),ed*.5);`)
+ float ca=pow(1.-abs(n1+n2)*.5,7.);diffuseColor.rgb+=ca*.3;diffuseColor.a+=ca*.15;float ed=smoothstep(4.45,4.75,rr)+smoothstep(1.85,1.6,rr);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95),ed*.5);`)
   .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(normal+vec3(n1,0.,n2)*.09);')};
- const o=mesh(new THREE.CircleGeometry(7.2,96).rotateX(-PI/2),m,pool,0,WATER,0,false)}
+ const o=mesh(new THREE.CircleGeometry(4.8,72).rotateX(-PI/2),m,pool,0,WATER,0,false)}
 [['#2a87c8',1],['#d3222a',2],['#a2ca2a',3]].forEach(([c,n],i)=>{const d=duck(c,n);d.home=DUCKPOS[i];d.yaw0=[-1.2,-2,-.9][i];ducks.push(d);rocks.push(d)});
 const flock=[...ducks,tube];let top=tube,age=9;   // top: 꽃 위에 앉은 오리, age: 앉은 뒤 지난 시간
 // 물방울: 앞쪽 JN 개는 꼭대기 오리가 뿜는 물줄기, 나머지는 첨벙
@@ -320,16 +321,16 @@ const dance=()=>{sing=true;const t=tune();if(t)party=t};
 // 나뭇잎을 누르면 아홉 가지 울음소리가 차례로 나고, 그동안 물이 위로 솟는다
 const squeeze=()=>{press=1;gush=leafCall(leafN++%9)};
 // 포크레인에서 가장 가까운 물가 자리. 오리를 놓거나 다시 뜰 때 쓴다
-function shore(){const a=atan2(ex.x-POOL.x,ex.z-POOL.z),D=hypot(ex.x-POOL.x,ex.z-POOL.z),d=clamp(D-4.6,2.3,6);return{a,D,d,x:POOL.x+sin(a)*d,z:POOL.z+cos(a)*d}}
+function shore(){const a=atan2(ex.x-POOL.x,ex.z-POOL.z),D=hypot(ex.x-POOL.x,ex.z-POOL.z),d=clamp(D-4.6,2.3,3.6);return{a,D,d,x:POOL.x+sin(a)*d,z:POOL.z+cos(a)*d}}
 const called=()=>[digging1,wish,trip&&trip.rock].find(r=>r&&r.duck&&r.state=='swim');
-function stepSwim(r,dt){const p=r.m.position,dx=p.x-POOL.x,dz=p.z-POOL.z;let a=atan2(dx,dz),d=hypot(dx,dz),lane=dolls&&dolls.bathing?2.75:4.1,w;const c=called(),q=shore();
+function stepSwim(r,dt){const p=r.m.position,dx=p.x-POOL.x,dz=p.z-POOL.z;let a=atan2(dx,dz),d=hypot(dx,dz),lane=3.15,w;const c=called(),q=shore();
  if(c===r){const e=wrap(q.a-a);lane=q.d;w=clamp(e*2,-.55,.55);r.ready=abs(e)<.05&&abs(d-lane)<.15}
  else{r.ready=false;w=.2+.05*swimming()+(party>0?.12:0);
   // 앞 오리와 간격을 지키고, 뜨거나 놓을 자리는 비켜 준다
   for(const o of flock)if(o!==r&&o!==c&&o.state=='swim'){const g=((atan2(o.m.position.x-POOL.x,o.m.position.z-POOL.z)-a)%(2*PI)+2*PI)%(2*PI);w*=clamp((g-.42)/.5,0,1)}
-  if(c||ex.held&&ex.held.duck&&q.D<14)lane=q.d>3.6?2.4:4.2;
-  else for(const o of rocks)if(!o.duck&&o.state=='ground'){const x=o.m.position.x-POOL.x,z=o.m.position.z-POOL.z,k=hypot(x,z);if(k<6.9&&abs(wrap(atan2(x,z)-a-.2))<.75)lane=k>4.2?k-1.9:k+1.9}}
- r.w=lerp(r.w,w,min(1,dt*2.5));const vr=clamp((lane-d)*1.4,-.9,.9);a+=r.w*dt;d=clamp(d+vr*dt,2.2,6.3);p.x=POOL.x+sin(a)*d;p.z=POOL.z+cos(a)*d;
+  if(c||ex.held&&ex.held.duck&&q.D<12)lane=q.d>3?2.3:3.8;
+  else for(const o of rocks)if(!o.duck&&o.state=='ground'){const x=o.m.position.x-POOL.x,z=o.m.position.z-POOL.z,k=hypot(x,z);if(k<4.5&&abs(wrap(atan2(x,z)-a-.2))<.75)lane=k>3?2.25:4.05}}
+ r.w=lerp(r.w,w,min(1,dt*2.5));const vr=clamp((lane-d)*1.4,-.9,.9);a+=r.w*dt;d=clamp(d+vr*dt,2.2,4.1);p.x=POOL.x+sin(a)*d;p.z=POOL.z+cos(a)*d;
  const vx=cos(a)*r.w*d+sin(a)*vr,vz=-sin(a)*r.w*d+cos(a)*vr,go=hypot(vx,vz),T=uT.value*2.1+r.home[0];if(r.ready)r.yaw+=wrap(q.a-r.yaw)*min(1,dt*2.5);else if(go>.12)r.yaw+=wrap(atan2(vx,vz)-r.yaw)*min(1,dt*3);
  r.vy+=((WATER+r.sit+sin(T)*.035-p.y)*34-r.vy*4.2)*dt;p.y+=r.vy*dt;r.m.rotation.set(sin(T*.9)*.05-clamp(r.vy,-1,1)*.12,r.yaw,sin(T*1.3)*.06,'YXZ');
  const u=(uT.value*.55+r.home[1]*.13)%1;r.wake.position.set(p.x,WATER+.015,p.z);r.wake.scale.setScalar(.6+u*.55);r.wake.material.opacity=(1-u)*.55}
@@ -371,8 +372,8 @@ function stepPool(dt){uT.value+=dt;age+=dt;party=max(0,party-dt);const n=swimmin
  // 물줄기: 뿜은 순간의 방향을 그대로 날아가므로 돌면 나선으로 퍼진다
  const J=JETS[top.num](force),M=J.length,L=M==1?200:JN;
  for(let i=0;i<JN;i++){if(!sat||i>=L){put(i,0);continue}const[x,y,z,vx,vy,vz]=J[i%M],h=(i*.618034)%1,h2=(i*.7548777)%1,end=(vy+Math.sqrt(vy*vy+14*(y0+y-WATER)))/7,t=((uT.value*.95+(floor(i/M)+h*.8)/(L/M)*end)%end),a=swirl-rw*t,k=.97+h2*.06,X=x+vx*t*k,Z=z+vz*t*k,c=cos(a),q=sin(a);
-  pm.position.set(POOL.x+X*c+Z*q+(h-.5)*.09*t,y0+y+vy*t-3.5*t*t+(h2-.5)*.1*t,POOL.z-X*q+Z*c);put(i,t>age||hypot(X,Z)>7.1?0:(M==1?.85:.55)+h*.6)}
- sp.forEach((d,i)=>{if(d.on){d.v.y-=9.8*dt;d.p.addScaledVector(d.v,dt);if(d.p.y<max(floorAt(d.p.x,d.p.z),inPool(d.p.x,d.p.z)?WATER:0))d.on=false}pm.position.copy(d.p);put(JN+i,d.on?d.s*1.25:0)});pm.scale.setScalar(1);drops.instanceMatrix.needsUpdate=true}
+  pm.position.set(POOL.x+X*c+Z*q+(h-.5)*.09*t,y0+y+vy*t-3.5*t*t+(h2-.5)*.1*t,POOL.z-X*q+Z*c);put(i,t>age||hypot(X,Z)>4.7?0:(M==1?.85:.55)+h*.6)}
+ sp.forEach((d,i)=>{if(d.on){d.v.y-=9.8*dt;d.p.addScaledVector(d.v,dt);if(d.p.y<max(floorAt(d.p.x,d.p.z),inPool(d.p.x,d.p.z)?WATER:inBig(d.p.x,d.p.z)?BIG.y:0))d.on=false}pm.position.copy(d.p);put(JN+i,d.on?d.s*1.25:0)});pm.scale.setScalar(1);drops.instanceMatrix.needsUpdate=true}
 
 const kind=r=>r.duck?'duck':r.tree?'tree':'rock',baseY=r=>r.duck?.36:r.tree?0:.4,mine=r=>kind(r)==job,moving=()=>job in ITEM,area=()=>ITEM[job].at,need=()=>job=='duck'?3:5;
 // 옮기는 것마다 쓰는 말과 놓을 자리
@@ -383,7 +384,7 @@ const inZone=r=>{if(r.duck)return afloat(r);const q=r.tree?GARDEN:ZONE;return r.
 const done=()=>rocks.filter(r=>mine(r)&&inZone(r)).length;
 const axis=V(1,0,0);
 // 수영장 테두리에 걸친 것은 안이나 밖으로 옮긴다
-function keepOff(p){if(onMat(p.x,p.z,.5)){const s=sin(SPOT.yaw),c=cos(SPOT.yaw),w=((p.x-SPOT.x)*s+(p.z-SPOT.z)*c)/SPOT.k,q=(w>.4?2.05:-1.25)-w;p.x+=s*q*SPOT.k;p.z+=c*q*SPOT.k}const d=poolD(p.x,p.z);if(d>=8.35)return;const k=d<2.2?2.2:d<6.4?d:d<POOL.r?6.4:8.35;if(k==d)return;if(d<.01){p.x=POOL.x-k;return}p.x=POOL.x+(p.x-POOL.x)*k/d;p.z=POOL.z+(p.z-POOL.z)*k/d}
+function keepOff(p){if(onMat(p.x,p.z,.9)){const[w,e,n,o]=BIG.edge,a=p.x-BIG.x,b=p.z-BIG.z,L=[a+w,e-a,b+n,o-b],i=L.indexOf(min(...L)),q=L[i]+.95;if(i<2)p.x+=i?q:-q;else p.z+=i>2?q:-q}const d=poolD(p.x,p.z);if(d>=5.95)return;const k=d<2.2?2.2:d<4?d:d<POOL.r?4:5.95;if(k==d)return;if(d<.01){p.x=POOL.x-k;return}p.x=POOL.x+(p.x-POOL.x)*k/d;p.z=POOL.z+(p.z-POOL.z)*k/d}
 function stepRocks(dt){for(const r of rocks){const p=r.m.position;let lx=0,lz=0;
  if(r.state=='held'){where(pocket,v1);r.k=min(1,r.k+dt*2.2);if(r.k<1)p.lerp(v1,min(1,dt*9));else p.copy(v1);
   const y=ex.yaw+ex.up;if(r.tree){lx=sin(y)*.95;lz=cos(y)*.95}else{r.m.rotation.set(0,y,0);r.yaw=y}if(R()<72*D2R){r.state='fall';r.vy=0;ex.held=null}}
@@ -584,12 +585,12 @@ function pilot(dt){const p=trip,d=hypot(p.x-ex.x,p.z-ex.z);p.t+=dt;
  if(p.rock){const w=aim(p.rock);p.x=w.x;p.z=w.z}
  if(p.spot?d<.5||p.turning:p.rock?near(polar(p.x,p.z),4.4,7.3):!goal(choose())){if(!p.spot){trip=null;return[0,0]}p.turning=true;const e=wrap(JOBS[job].spot[2]-ex.yaw);if(abs(e)<.05){trip=null;return[0,0]}return[0,clamp(e*2.5,-1,1)]}
  if(p.t>p.max){ // 무언가에 걸려 오래 걸리면 바로 옮겨 준다
-  if(p.spot)[ex.x,ex.z,ex.yaw]=JOBS[job].spot;else if(poolD(p.x,p.z)<8.9)[ex.x,ex.z,ex.yaw]=JOBS.duck.spot;else if(p.x>11&&hypot(p.x,p.z)<=40){const s=sign(POOL.z-p.z);ex.x=p.x;ex.z=p.z+s*6.4;ex.yaw=s>0?PI:0}else if(hypot(p.x,p.z)>40){const a=atan2(ex.x-p.x,ex.z-p.z);ex.x=p.x+sin(a)*6.4;ex.z=p.z+cos(a)*6.4;ex.yaw=a+PI}else{const a=atan2(-4-p.x,-4-p.z);ex.x=min(4.5,p.x+sin(a)*6.4);ex.z=p.z+cos(a)*6.4;ex.yaw=atan2(p.x-ex.x,p.z-ex.z)}ex.up=ex.v=ex.turn=0;cancel();trip=null;return[0,0]}
+  if(p.spot)[ex.x,ex.z,ex.yaw]=JOBS[job].spot;else if(poolD(p.x,p.z)<6.5)[ex.x,ex.z,ex.yaw]=JOBS.duck.spot;else if(p.x>11&&hypot(p.x,p.z)<=40){const s=sign(POOL.z-p.z);ex.x=p.x;ex.z=p.z+s*6.4;ex.yaw=s>0?PI:0}else if(hypot(p.x,p.z)>40){const a=atan2(ex.x-p.x,ex.z-p.z);ex.x=p.x+sin(a)*6.4;ex.z=p.z+cos(a)*6.4;ex.yaw=a+PI}else{const a=atan2(-4-p.x,-4-p.z);ex.x=min(4.5,p.x+sin(a)*6.4);ex.z=p.z+cos(a)*6.4;ex.yaw=atan2(p.x-ex.x,p.z-ex.z)}ex.up=ex.v=ex.turn=0;cancel();trip=null;return[0,0]}
  if(!p.spot&&!p.pile&&d<4.6)return[-.7,0];
  const w=detour(p.x,p.z)||p,e=wrap(atan2(w.x-ex.x,w.z-ex.z)-ex.yaw);return[abs(e)<.5?clamp((w==p?d:9)*.8,.25,1):0,clamp(e*2.5,-1,1)]}
 function choose(){
  if(auto.length&&!trip)return{name:busyName};
- if(ex.held&&ex.held.duck){const q=shore();return q.D<=13.6?{name:'수영장에 넣기',go:()=>autoDump(polar(q.x,q.z),2.5,'수영장에 넣는 중')}:{name:ITEM.duck.put,far:true,go:()=>autoDump({d:6.4,up:ex.up},.9,ITEM.duck.puting)}}
+ if(ex.held&&ex.held.duck){const q=shore();return q.D<=11.6?{name:'수영장에 넣기',go:()=>autoDump(polar(q.x,q.z),2.5,'수영장에 넣는 중')}:{name:ITEM.duck.put,far:true,go:()=>autoDump({d:6.4,up:ex.up},.9,ITEM.duck.puting)}}
  if(ex.held){const T=ex.held.tree,I=ITEM[kind(ex.held)],m=moving()&&mine(ex.held),q=m&&I.at,ing=I.puting,front=()=>autoDump({d:6.4,up:ex.up},.9,ing);
   if(m&&near(polar(q.x,q.z),4.4,8)){const n=done(),t=n*2.4,p=polar(q.x+(n?cos(t)*1.9:0),q.z+(n?sin(t)*1.9:0));return{name:I.put,go:()=>autoDump(p,.9,ing)}}
   if(job=='pit'){const l=lowPit();return{name:T?'구덩이에 심기':'구덩이에 넣기',far:!l,go:()=>l?autoDump(polar(l.x,l.z),1.2,ing):front()}}
@@ -669,21 +670,20 @@ function turnView(a,b,t){const dt=clamp((t-cam.last)/1000,.004,.05);cam.last=t;c
 function nextCam(){cam.i=(cam.i+1)%4;cam.off=cam.pitch=cam.offT=cam.pitT=cam.vo=cam.vp=0;cam.zoom=1;cam.snap=true;$('camname').textContent=CAMS[cam.i][0]}
 {const pts=new Map(),cv=$('c'),got=new Map();let pin0=0;
  // 인형을 누르면 화면을 돌리지 않고 인형을 든다. 살짝 눌렀다 떼면 가까이 가서 본다
- cv.addEventListener('pointerdown',e=>{if(playing&&!paused&&dolls&&!pts.size){const h=dolls.press(watch&&watch.pool?tool:'hold',e.clientX,e.clientY,camera);if(h){h.t=e.timeStamp;got.set(e.pointerId,h);cv.setPointerCapture(e.pointerId);return}}pts.set(e.pointerId,[e.clientX,e.clientY]);cv.setPointerCapture(e.pointerId);pin0=0;cam.held=pts.size;cam.tap=pts.size==1?{x:e.clientX,y:e.clientY,t:e.timeStamp}:null;cam.vo=cam.vp=0;cam.last=e.timeStamp});
+ cv.addEventListener('pointerdown',e=>{if(playing&&!paused&&dolls&&!pts.size){const h=dolls.press(watch&&watch.pool?tool:'hold',e.clientX,e.clientY,camera);if(!h&&watch&&big2.tap(e.clientX,e.clientY,camera))return;if(h){h.t=e.timeStamp;got.set(e.pointerId,h);cv.setPointerCapture(e.pointerId);return}}pts.set(e.pointerId,[e.clientX,e.clientY]);cv.setPointerCapture(e.pointerId);pin0=0;cam.held=pts.size;cam.tap=pts.size==1?{x:e.clientX,y:e.clientY,t:e.timeStamp}:null;cam.vo=cam.vp=0;cam.last=e.timeStamp});
  cv.addEventListener('pointermove',e=>{const h=got.get(e.pointerId);if(h){if(h.tool){dolls.slide(h,e.clientX,e.clientY,camera);return}if(!h.on&&hypot(e.clientX-h.x,e.clientY-h.y)>8)dolls.lift(h);if(h.on)dolls.move(h,e.clientX,e.clientY,camera);return}const p=pts.get(e.pointerId);if(!p||!playing)return;if(pts.size==1)(watch?orbit:turnView)(-(e.clientX-p[0])*4/max(innerWidth,700),(e.clientY-p[1])*2.6/max(innerHeight,500),e.timeStamp);p[0]=e.clientX;p[1]=e.clientY;if(pts.size==2){const[a,b]=[...pts.values()],d=hypot(a[0]-b[0],a[1]-b[1]);if(pin0)if(watch)watch.zoom=clamp(watch.zoom*pin0/d,.6,1.5);else cam.zoom=clamp(cam.zoom*pin0/d,.5,2);pin0=d}});
  for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{const g=got.get(e.pointerId);if(g){got.delete(e.pointerId);if(g.tool)dolls.release(g);else if(g.on||n!='pointerup')dolls.drop(g);else if(watch)dolls.poke(g);else{dolls.drop(g);look(true)}return}if(!pts.delete(e.pointerId))return;const q=cam.tap;cam.tap=null;if(q&&n=='pointerup'&&playing&&!paused&&!watch&&e.timeStamp-q.t<500&&hypot(e.clientX-q.x,e.clientY-q.y)<12)pickRock(q.x,q.y);pin0=0;cam.held=pts.size;if(e.timeStamp-cam.last>80)cam.vo=cam.vp=0});cv.addEventListener('wheel',e=>{e.preventDefault();if(watch)watch.zoom=clamp(watch.zoom*(1+e.deltaY*.001),.6,1.5);else cam.zoom=clamp(cam.zoom*(1+e.deltaY*.001),.5,2)},{passive:false})}
 // 인형 가까이에서 보기. 돌려 보면 인형 뒤에서 분수를 함께 볼 수도 있다
+const bigSplash=(x,z,n)=>{splash(x,z,n,BIG.y);sfx('splash')};
+const big2=makeBigPool(scene,BIG,{ducks:[['#2a87c8',1],['#d3222a',2],['#a2ca2a',3]].map(([c,n])=>{const d=duck(c,n);d.off??=.86;return d}),quack:()=>sfx('quack'),splash:bigSplash});
 let dolls=null,watch=null;
 const orbit=(a,b)=>{watch.a+=a;watch.b=clamp(watch.b+b,.08,1.2)};
 let tool='foam';
 function look(on){if(!!watch==on||on&&!dolls)return;release();watch=on?{a:0,b:.24,zoom:1,pos:camera.position.clone(),at:null,pool:dolls.bathing}:null;if(!on)cam.snap=true;ui()}
 // 의자와 수영장을 오간다
 function splashTime(on){if(!dolls||!watch)return;if(on)dolls.swim();else dolls.seatAll();watch.pool=on;watch.mv=1;watch.a=0;watch.b=.24;watch.zoom=1;ui()}
-// 땅에 있는 오리들도 물로 폴짝 뛰어든다
-const dryDucks=()=>ducks.filter(d=>!afloat(d)&&d.state!='held'&&d!==digging1);
-function callDucks(){const L=dryDucks();if(L.includes(wish)||trip&&L.includes(trip.rock)){cancel();trip=wish=null}L.forEach((d,i)=>{const a=d.num*2.1;d.r0=0;hop(d,POOL.x+sin(a)*3.15,WATER+d.sit,POOL.z+cos(a)*3.15,false)});if(L.length)sfx('quack')}
-function stepWatch(dt){const P=watch.pool,n=atan2(SPOT.x-POOL.x,SPOT.z-POOL.z),t=(P?n:SPOT.yaw)+watch.a,tall=innerWidth<innerHeight,d=(tall?9.4:P?6.6:6.9)*watch.zoom+(watch.mv=max(0,(watch.mv||0)-dt/1.9),sin(PI*min(1,watch.mv))*6.5),b=watch.b+(P?.12:0),c=cos(b),k=1-Math.exp(-dt*(watch.at?4+3*min(1,watch.t+=dt):1)),f=.35*SPOT.k,x=P?POOL.x+sin(n)*4.7:SPOT.x+sin(SPOT.yaw)*f,z=P?POOL.z+cos(n)*4.7:SPOT.z+cos(SPOT.yaw)*f;
- v1.set(x+sin(t)*c*d,1.6+sin(b)*d,z+cos(t)*c*d);v2.set(x,1.95,z);if(!watch.at){watch.at=v2.clone();watch.t=1;watch.pos.copy(v1)}else{watch.pos.lerp(v1,k);watch.at.lerp(v2,k)}if(camera.view)camera.clearViewOffset();camera.position.copy(watch.pos);camera.lookAt(watch.at);camera.fov=50;camera.updateProjectionMatrix()}
+function stepWatch(dt){const P=watch.pool,t=SPOT.yaw+watch.a,tall=innerWidth<innerHeight,d=(tall?P?9.8:9.4:P?7.2:6.9)*watch.zoom+(watch.mv=max(0,(watch.mv||0)-dt/2.1),sin(PI*min(1,watch.mv))*(P?4:10)),b=watch.b+(P?.14:0),c=cos(b),k=1-Math.exp(-dt*(watch.at?4+3*min(1,watch.t+=dt):1)),Y=P?0:BIG.deck,x=BIG.x,z=P?BIG.z+2.1:SPOT.z+.6;
+ v1.set(x+sin(t)*c*d,Y+1.6+sin(b)*d,z+cos(t)*c*d);v2.set(x,Y+1.95,z);if(!watch.at){watch.at=v2.clone();watch.t=1;watch.pos.copy(v1)}else{watch.pos.lerp(v1,k);watch.at.lerp(v2,k)}if(camera.view)camera.clearViewOffset();camera.position.copy(watch.pos);camera.lookAt(watch.at);camera.fov=50;camera.updateProjectionMatrix()}
 function stepCam(dt,moving){if(watch&&playing)return stepWatch(dt);const w=innerWidth,h=innerHeight,tall=w<h;
  if(!playing){const d=tall?15:15;camera.position.set(ex.x-9,4.6,ex.z+d);camera.lookAt(ex.x,2,ex.z+2);
   camera.setViewOffset(w,h,tall?0:-w*.17,tall?h*.26:0,w,h);cam.snap=true;return}
@@ -710,7 +710,7 @@ const fit=()=>{gl.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth
 
 /* ---------- 안내 ---------- */
 let lastHud='',hudT=0;
-function goal(t){if(ex.held&&ex.held.duck&&(!auto.length||trip))return shore().D>13.4?{x:POOL.x,z:POOL.z,r:{top:4.6},to:'수영장으로'}:null;
+function goal(t){if(ex.held&&ex.held.duck&&(!auto.length||trip))return shore().D>11.4?{x:POOL.x,z:POOL.z,r:{top:4.6},to:'수영장으로'}:null;
  if(finished||job=='free'||auto.length&&!trip)return null;const s=JOBS[job].spot;
  if(moving()){const I=ITEM[job],q=I.at;if(ex.held)return t.far?{x:q.x,z:q.z,to:I.home}:null;if(ex.fill>.25||t.name==I.get)return null;let b=null;for(const r of rocks)if(r.state=='ground'&&mine(r)&&!inZone(r)){const d=polar(r.m.position.x,r.m.position.z).d;if(r.big)continue;if(!b||d<b.d)b={d,r,x:r.m.position.x,z:r.m.position.z}}
   return b&&{...b,to:I.to}}
@@ -719,7 +719,7 @@ function goal(t){if(ex.held&&ex.held.duck&&(!auto.length||trip))return shore().D
  if(away||(ex.fill<=.25&&!ex.held&&(!f||f.h<-.3))){if(!away){const p=job=='truck'?PILE_A:PILE_B;return{x:p.x,z:p.z,pile:true,to:'흙더미로'}}return{x:s[0],z:s[1],spot:true,to:job=='truck'?'트럭으로':'구덩이로'}}return null}
 // 인형 화면의 버튼과 안내 말
 function watchUi(){const P=watch.pool,s=!P?'인형을 잡고 들어 올려 보세요':tool=='hold'?'인형을 들었다 놓으면 물에 풍덩 빠져요':dolls.clean>0?'깨끗해졌어요':tool=='shower'?(dolls.foam>.01?'거품 위에 물을 뿌려 헹궈요':'화면을 누르고 있으면 물이 나와요'):dolls.foam>.55?'이제 샤워기로 헹궈 볼까요?':'머리를 문지르면 거품이 나요';
- if($('say').textContent!=s)$('say').textContent=s;$('sitDown').hidden=!P&&!dolls.away;$('toPool').hidden=P;$('tools').hidden=!P;$('callDucks').hidden=!P||!dryDucks().length;document.querySelectorAll('#tools button').forEach(b=>b.setAttribute('aria-checked',b.dataset.t==tool))}
+ if($('say').textContent!=s)$('say').textContent=s;$('sitDown').hidden=!P&&!dolls.away;$('toPool').hidden=P;$('tools').hidden=!P;document.querySelectorAll('#tools button').forEach(b=>b.setAttribute('aria-checked',b.dataset.t==tool))}
 function hud(){if(dolls&&watch)watchUi();const t=decide(),g=trip||t.g||null;let say='';
  if(tk.blocked)say='트럭 앞이 막혔어요. 포크레인을 옆으로 옮겨 주세요.';
  else if(finished||auto.length||trip)say='';else if(g)say=job=='duck'&&!ex.held&&swimming()?'물 위 오리를 누르면 꽃에 올라가요.':`노란 버튼을 누르면 ${g.to} 가요.`;else if(t.wait)say='트럭이 돌아오고 있어요. 잠깐 기다려요.';
@@ -740,7 +740,7 @@ $('jobs').innerHTML=Object.entries(JOBS).map(([k,j],i)=>`<button data-j="${k}" c
 $('jobs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){audio();start(b.dataset.j);b.blur()}});
 $('cols').innerHTML=COLORS.map(([c,n])=>`<button role="radio" style="background:${c}" aria-label="${n}" title="${n}">${icon('check')}</button>`).join('');
 [...$('cols').children].forEach((b,i)=>b.addEventListener('click',()=>{opt.color=i;save();ui()}));
-click('act',act);click('toDolls',()=>look(true));click('unwatch',()=>look(false));click('sitDown',()=>splashTime(false));click('toPool',()=>splashTime(true));click('callDucks',()=>{callDucks();ui()});for(const b of $('tools').children)b.addEventListener('click',()=>{tool=b.dataset.t;ui()});click('cam',nextCam);click('lev',()=>{release();opt.levers=!opt.levers;save();ui()});click('mute',()=>{opt.mute=!opt.mute;save();ui()});click('set',()=>pause(true));click('resume',()=>pause(false));
+click('act',act);click('toDolls',()=>look(true));click('toBig',()=>{start('free');if(dolls){look(true);splashTime(true)}});click('unwatch',()=>look(false));click('sitDown',()=>splashTime(false));click('toPool',()=>splashTime(true));for(const b of $('tools').children)b.addEventListener('click',()=>{tool=b.dataset.t;ui()});click('cam',nextCam);click('lev',()=>{release();opt.levers=!opt.levers;save();ui()});click('mute',()=>{opt.mute=!opt.mute;save();ui()});click('set',()=>pause(true));click('resume',()=>pause(false));
 click('slow',()=>{opt.slow=true;save();ui()});click('norm',()=>{opt.slow=false;save();ui()});for(const i of['eng','fx'])$(i).addEventListener('input',e=>{opt[i]=+e.target.value;save()});
 click('home',()=>{place();pause(false)});click('jobsBtn',()=>{look(false);release();playing=paused=false;$('done').hidden=true;job='free';place();ui()});
 click('again',()=>start(job,false));click('go',()=>start(JOBS[job].next,false));
@@ -748,18 +748,18 @@ click('again',()=>start(job,false));click('go',()=>start(JOBS[job].next,false));
 /* ---------- 시작 ---------- */
 makePile(PILE_A);makePile(PILE_B);makePit();pitFull=pitHole();for(const k in ITEM)setItems(k,true);refresh(0,N-1,0,N-1);
 function tick(dt){let busy=false;if(!paused){if(playing)busy=stepMachine(dt);else{ex.y=0;root.position.set(ex.x,0,ex.z);root.rotation.y=ex.yaw;chassis.rotation.set(0,0,0);pose()}
-  stepTruck(dt);stepRocks(dt);stepPool(dt);stepFence(dt);if(dolls)dolls.step(dt);relax(dt);stepDust(dt)}
+  stepTruck(dt);stepRocks(dt);stepPool(dt);stepFence(dt);if(dolls)dolls.step(dt);big2.step(dt,dolls?dolls.dolls.filter(d=>d.seat==2||d.hold&&d.hold.bath).map(d=>dolls.G.localToWorld(v1.copy(d.c)).clone()):[]);relax(dt);stepDust(dt)}
  scene.updateMatrixWorld();drawRams();drawPads();if((hudT+=dt)>.12&&playing&&!paused){hudT=0;hud()}
  {const r=wish||(trip&&trip.rock);pickRing.visible=!!r&&playing;if(r)pickRing.position.set(r.m.position.x,r.m.position.y+(r.tree?.1:-.3),r.m.position.z)}
  if(!playing)pin.visible=guide.visible=spotRing.visible=zoneRing.visible=false;
  stepCam(dt,busy);pin.rotation.set(0,0,PI);pin.lookAt(camera.position.x,pin.position.y,camera.position.z);pin.rotateZ(PI);
  camera.updateMatrixWorld();{const r=ex.held||digging1||wish||(trip&&trip.rock),K=seeU.uKeep.value;if((cam.i==1||watch)&&playing)seeU.uEx.value.set(0,0,0);else seeU.uEx.value.set(ex.x,ex.y+1.8,ex.z).applyMatrix4(camera.matrixWorldInverse);
   if(r&&r.tree){v1.set(0,r.big?3.2:1.8,0).applyQuaternion(r.m.quaternion).multiplyScalar(r.sc).add(r.m.position).applyMatrix4(camera.matrixWorldInverse);K.set(v1.x,v1.y,v1.z,(r.big?4:2.4)*r.sc)}else K.w=0}
- sky.position.copy(camera.position);{const q=watch&&playing?SPOT:ex;sun.target.position.set(q.x,0,q.z);sun.position.set(q.x-18,34,q.z-6)}stepSound(busy)}
+ sky.position.copy(camera.position);{const q=watch&&playing?{x:BIG.x,z:BIG.z-2}:ex;sun.target.position.set(q.x,0,q.z);sun.position.set(q.x-18,34,q.z-6)}stepSound(busy)}
 let last=0;function loop(t){requestAnimationFrame(loop);const dt=min(.05,(t-last)/1000||.016);last=t;tick(dt);gl.render(scene,camera)}
 fit();place();ui();songUi();requestAnimationFrame(loop);
 // 인형은 털이 많아서, 첫 화면이 뜬 다음에 하나씩 만든다
-setTimeout(()=>{const d=makeDolls(scene,{at:[SPOT.x,SPOT.z],yaw:SPOT.yaw,size:SPOT.k,sound:sfx,pool:{x:POOL.x,z:POOL.z,y:WATER,floor:.92},splash:(p,n)=>{splash(p.x,p.z,n);sfx('splash')}});d.build(0);setTimeout(()=>{d.build(1);dolls=d;lastHud='';if(playing)ui()},60)},300);
+setTimeout(()=>{const d=makeDolls(scene,{at:[SPOT.x,BIG.deck,SPOT.z],yaw:SPOT.yaw,size:SPOT.k,sound:sfx,pool:{x:BIG.x,z:BIG.z,hx:BIG.hx,hz:BIG.hz,y:BIG.y,floor:.1},splash:(p,n)=>bigSplash(p.x,p.z,n)});d.build(0);setTimeout(()=>{d.build(1);dolls=d;lastHud='';if(playing)ui()},60)},300);
 // 점검용: 화면 없이 시간을 빨리 돌린다
-window.__game={callDucks,splashTime,get tool(){return tool},set tool(v){tool=v},get dolls(){return dolls},look,tick,get watch(){return watch},pick(r){cancel();trip=null;wish=r},gl,fence,truck,ex,tk,rocks,keys:down,act,decide,progress,start,run(s){for(let i=0;i<s*60;i++)tick(1/60);gl.render(scene,camera)},get job(){return job},get finished(){return finished},auto:()=>auto.length||(trip||wish?1:0),cam,camera,get wish(){return wish},inPit,squeeze,get own(){return own},get leaf(){return{press,gush,leafN}},get songOn(){return!!songNow||!!ac&&ac.currentTime<tuneEnd},get song(){return songNow},LEAF,ducks,tube,flock,climb,get top(){return top},get whirl(){return whirl},POOL,dance,swimming,floorAt,get sound(){return{ac,out}},height};
+window.__game={big:big2,BIG,splashTime,get tool(){return tool},set tool(v){tool=v},get dolls(){return dolls},look,tick,get watch(){return watch},pick(r){cancel();trip=null;wish=r},gl,fence,truck,ex,tk,rocks,keys:down,act,decide,progress,start,run(s){for(let i=0;i<s*60;i++)tick(1/60);gl.render(scene,camera)},get job(){return job},get finished(){return finished},auto:()=>auto.length||(trip||wish?1:0),cam,camera,get wish(){return wish},inPit,squeeze,get own(){return own},get leaf(){return{press,gush,leafN}},get songOn(){return!!songNow||!!ac&&ac.currentTime<tuneEnd},get song(){return songNow},LEAF,ducks,tube,flock,climb,get top(){return top},get whirl(){return whirl},POOL,dance,swimming,floorAt,get sound(){return{ac,out}},height};
 }

@@ -2,9 +2,9 @@
 // 수영장에서는 튜브를 끼고 떠다니고, 문지르면 거품이 나고 샤워기로 헹군다
 function makeDolls(scene,{at,yaw,size,sound,pool,splash}){
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),{min,max,abs,hypot,exp}=Math,clamp=(x,a,b)=>min(b,max(a,x)),sm=(x,a,b)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
-const G=new THREE.Group();G.position.set(at[0],0,at[1]);G.rotation.y=yaw;G.scale.setScalar(size);scene.add(G);G.updateMatrixWorld(true);
-// 수영장을 돗자리 기준 자리로 바꾼 것. NEAR: 수영장 가운데에서 돗자리를 보는 방향
-const PC=G.worldToLocal(V(pool.x,0,pool.z)),WY=pool.y/size,BED=pool.floor/size,NEAR=Math.atan2(-PC.x,-PC.z),PR=7.1/size,wet=p=>hypot(p.x-PC.x,p.z-PC.z)<PR;
+const G=new THREE.Group();G.position.set(...at);G.rotation.y=yaw;G.scale.setScalar(size);scene.add(G);G.updateMatrixWorld(true);
+// 수영장을 돗자리 기준 자리로 바꾼 것. 물은 마루보다 조금 낮다
+const PC=G.worldToLocal(V(pool.x,at[1],pool.z)),WY=(pool.y-at[1])/size,BED=(pool.floor-at[1])/size,HX=pool.hx/size,HZ=pool.hz/size,wet=p=>abs(p.x-PC.x)<HX&&abs(p.z-PC.z)<HZ;
 /* ---------- 돗자리와 의자 ---------- */
 const SX=.82,SEAT=.42,LEAN=-.2,MAT=[1.72,-.68,1.5],TOP=.035;
 const std=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r}),put=(g,m,x,y,z,rx=0,p=G)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.rotation.x=rx;o.castShadow=o.receiveShadow=true;p.add(o);return o};
@@ -54,7 +54,7 @@ function build(n){const K=KIND[n],k=new Kit();K.kit(k);const g=k.geo(),P=g.attri
  const m=new THREE.SkinnedMesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));m.castShadow=m.receiveShadow=true;
  const rest=[CEN,arr(K.neck),...LS.flatMap(L=>[arr(L.a),arr(L.m)])],bones=rest.map(r=>{const b=new THREE.Bone();b.position.copy(r);G.add(b);return b});G.add(m);G.updateMatrixWorld(true);m.bind(new THREE.Skeleton(bones));m.boundingSphere=new THREE.Sphere(V(0,1,0),3);
  // 알갱이: 0~3 몸통, 4 머리, 그다음 팔다리마다 가운데와 끝
- const r=[...TET,arr(K.head),...LS.flatMap(L=>[arr(L.m),arr(L.b)])],d={n,K,m,bones,rest,r,LS,p:r.map(a=>a.clone()),o:r.map(a=>a.clone()),w:r.map((_,i)=>i<4?1:i==4?1.3:2.2),q:new THREE.Quaternion(),c:CEN.clone(),seat:n?1:-1,sit:1,still:0,hold:null,air:false,trip:null,fp:V(0,0,0),fq:new THREE.Quaternion(),f:{a:NEAR+(n?.235:-.235),r:5/size,yaw:0},t:n*2.4,wet:0,care:0};
+ const r=[...TET,arr(K.head),...LS.flatMap(L=>[arr(L.m),arr(L.b)])],d={n,K,m,bones,rest,r,LS,p:r.map(a=>a.clone()),o:r.map(a=>a.clone()),w:r.map((_,i)=>i<4?1:i==4?1.3:2.2),q:new THREE.Quaternion(),c:CEN.clone(),seat:n?1:-1,sit:1,still:0,hold:null,air:false,trip:null,fp:V(0,0,0),fq:new THREE.Quaternion(),f:{x:0,z:0,yaw:0},t:n*2.4,wet:0,care:0};
  const one=i=>[[i,1]];d.neck=mixOf(rest[1]);d.nl=rest[1].distanceTo(r[4]);d.home=r.map((a,i)=>i<4?null:mixOf(a));
  // 튜브를 끼면 팔을 그 위에 올린다
  d.homeSwim=d.home.slice();LS.slice(0,2).forEach((L,j)=>K.arms.forEach(([x,y,z],i)=>d.homeSwim[5+j*2+i]=mixOf(V(L.a[0]<0?-x:x,y,z))));
@@ -66,11 +66,11 @@ function build(n){const K=KIND[n],k=new Kit();K.kit(k);const g=k.geo(),P=g.attri
 const SQ=new THREE.Quaternion().setFromAxisAngle(V(1,0,0),LEAN*.8),fe=new THREE.Euler(0,0,0,'YXZ'),f1=V(0,0,0),f2=new THREE.Quaternion();
 const seatSpot=(d,r,o)=>o.copy(r).applyQuaternion(d.fq).add(d.fp);
 function frame(d,dt){if(!d.seat)return;d.t+=dt;
- if(d.seat==2){const f=d.f,T=d.t,calm=d.care>0?.25:1;d.care=max(0,d.care-dt);f.yaw+=(Math.sin(T*.33)*.45*calm-f.yaw)*min(1,dt*1.5);const a=f.a+Math.sin(T*.27)*.035,r=f.r+Math.sin(T*.41+d.n)*.07;
-  f1.set(PC.x+Math.sin(a)*r,WY-.43+Math.sin(T*1.7)*.016,PC.z+Math.cos(a)*r);f2.setFromEuler(fe.set(-.1+Math.sin(T*1.3)*.035,a+f.yaw,Math.sin(T*1.05)*.045))}
+ if(d.seat==2){const f=d.f,T=d.t,calm=d.care>0?.25:1;d.care=max(0,d.care-dt);f.yaw+=(Math.sin(T*.33)*.45*calm-f.yaw)*min(1,dt*1.5);const x=f.x+Math.sin(T*.27)*.07,z=f.z+Math.sin(T*.41+d.n)*.07;
+  f1.set(x,WY-.43+Math.sin(T*1.7)*.016,z);f2.setFromEuler(fe.set(-.1+Math.sin(T*1.3)*.035,f.yaw,Math.sin(T*1.05)*.045))}
  else{f1.set(d.seat*SX,SEAT+d.K.seat*.2+.02,-.1);f2.copy(SQ)}
  const q=d.trip;if(!q){d.fp.copy(f1);d.fq.copy(f2);return}
- q.t=min(1,q.t+dt/1.25);const u=max(0,q.t),e=u*u*(3-2*u);d.fp.lerpVectors(q.p,f1,e);d.fp.y+=1.35*4*u*(1-u);d.fq.slerpQuaternions(q.q,f2,e);
+ q.t=min(1,q.t+dt/1.25);const u=max(0,q.t),e=u*u*(3-2*u);d.fp.lerpVectors(q.p,f1,e);d.fp.y+=1.15*4*u*(1-u);d.fq.slerpQuaternions(q.q,f2,e);
  if(q.t==1){d.trip=null;if(d.seat==2)plunge(d);else sound('puff')}}
 const plunge=d=>{d.dip=true;splash(G.localToWorld(f1.copy(d.c)),70)};
 function sitDown(d,s){d.seat=s;d.sit=.02;d.still=0;d.air=false;d.trip=null;d.dip=s!=2}
@@ -128,17 +128,16 @@ function move(h,x,y,cam){if(h.bath){const q=facing(x,y,cam,h.d.c);if(!q)return;h
  h.want.set(clamp(q.x,-1.2,1.2),clamp(q.y,.25,2.05),clamp(q.z,.2,MAT[2]-.35))}
 function drop(h){const d=h.d;d.hold=null;if(!h.on)return;d.air=true;d.still=0;
  // 물 위에서 놓으면 그 자리에 풍덩 빠져 떠다닌다
- if(h.bath){const o=dolls.find(o=>o!==d),f=d.f;keepIn(f1.copy(d.c));f.a=Math.atan2(f1.x-PC.x,f1.z-PC.z);f.r=hypot(f1.x-PC.x,f1.z-PC.z);if(o&&o.seat==2){const g=wrapA(f.a-o.f.a);if(abs(g)<.43)f.a=o.f.a+(g<0?-.43:.43);if(abs(wrapA(f.a-NEAR))>.5)f.a=o.f.a-(wrapA(f.a-o.f.a)<0?-.43:.43)}sitDown(d,2);return}
+ if(h.bath){const o=dolls.find(o=>o!==d),f=d.f;keepIn(f1.copy(d.c));f.x=f1.x;f.z=f1.z;if(o&&o.seat==2&&abs(f.x-o.f.x)<1.4){const g=f.x<o.f.x?-1:1;f.x=o.f.x+g*1.4;if(abs(f.x-PC.x)>2.1)f.x=o.f.x-g*1.4}sitDown(d,2);return}
  // 빈 의자 가까이에서 놓으면 앉고, 아니면 돗자리에 폭 떨어진다
  const s=d.c.x<0?-1:1;if(abs(d.c.x-s*SX)<.62&&d.c.y>.3&&!dolls.some(o=>o!==d&&o.seat==s)){sitDown(d,s);setTimeout(()=>d.seat==s&&!d.hold&&sound('puff'),420)}}
 // 모두 의자로, 또는 모두 수영장으로 폴짝 옮겨 간다
 function seatAll(){let i=0;for(const d of dolls){if(d.hold)d.hold=null;if(d.seat&&d.seat!=2)continue;const s=d.n?1:-1;travel(d,dolls.some(o=>o!==d&&o.seat==s)?-s:s,.25*i++)}}
-function swim(){dolls.forEach((d,i)=>{if(d.hold)d.hold=null;if(d.seat==2)return;d.f.a=NEAR+(i?.235:-.235);d.f.r=5/size;travel(d,2,.3*i)})}
+function swim(){dolls.forEach((d,i)=>{if(d.hold)d.hold=null;if(d.seat==2)return;d.f.x=PC.x+(i?.74:-.74);d.f.z=PC.z+2.1/size;travel(d,2,.3*i)})}
 function poke(h){h.d.hold=null;const d=h.d;d.still=0;d.o[4].y-=.035;d.o[4].x+=(Math.random()<.5?-1:1)*.02;for(const j of d.joint)d.o[j.b].y-=.02;sound('puff')}
 
 /* ---------- 머리 감기: 거품과 샤워기 ---------- */
-const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
-const keepIn=p=>{const a=NEAR+clamp(wrapA(Math.atan2(p.x-PC.x,p.z-PC.z)-NEAR),-.45,.45),r=clamp(hypot(p.x-PC.x,p.z-PC.z),4.65/size,5.35/size);p.x=PC.x+Math.sin(a)*r;p.z=PC.z+Math.cos(a)*r;return p};
+const keepIn=p=>{p.x=clamp(p.x,PC.x-2,PC.x+2);p.z=clamp(p.z,PC.z+.75,PC.z+1.7);return p};
 // 화면을 마주 보는 세로 면에서 손가락이 가리키는 곳
 const facing=(x,y,cam,c)=>{const r=aim(x,y,cam);return r.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(V(r.direction.x,0,r.direction.z).normalize(),c),V(0,0,0))};
 const many=(g,m,n)=>{const o=new THREE.InstancedMesh(g,m,n);o.frustumCulled=false;o.count=0;G.add(o);return o},gm=new THREE.Matrix4(),gq=new THREE.Quaternion(),gs=V(1,1,1),gp=V(0,0,0);
@@ -151,7 +150,7 @@ let rain=null,clean=0,popT=0;
 const amount=d=>foams.reduce((s,f)=>s+(!d||f.d===d?f.to:0),0)/5.2;
 function press(tool,x,y,cam){if(tool=='hold')return grab(x,y,cam);if(tool=='foam'){if(!pick(x,y,cam))return null;const h={tool,x,y,last:null};slide(h,x,y,cam);return h}
  if(rain)return null;const h=rain={tool,at:V(0,0,0),to:null};slide(h,x,y,cam);h.at.copy(h.to);return h}
-function slide(h,x,y,cam){if(h.tool=='shower'){let c=null;for(const d of dolls)if(d.seat==2){const q=facing(x,y,cam,d.p[4]);if(!q)continue;const e=hypot(q.x-d.p[4].x,q.z-d.p[4].z);if(!c||e<c.e)c={e,q}}if(c){h.to=c.q;h.to.y=clamp(c.q.y+.42,WY+.75,2.35)}else if(!h.to)h.to=V(0,1.5,0);return}
+function slide(h,x,y,cam){if(h.tool=='shower'){let c=null;for(const d of dolls)if(d.seat==2){const q=facing(x,y,cam,d.p[4]);if(!q)continue;const e=hypot(q.x-d.p[4].x,q.z-d.p[4].z);if(!c||e<c.e)c={e,q}}if(c){h.to=c.q;h.to.y=clamp(c.q.y+.42,WY+.75,2.35)}else if(!h.to)h.to=V(PC.x,1.2,PC.z+1);return}
  const g=pick(x,y,cam);if(!g){h.last=null;return}const{d,b}=g,r=aim(x,y,cam),c=g.c,e=g.s.distanceTo(c),p=g.s.clone().addScaledVector(r.direction,-Math.sqrt(max(0,b.r*b.r-e*e)));
  const go=h.last&&h.who===d?min(.3,p.distanceTo(h.last)):.02;h.sum=(h.sum||0)+go;
  // 문지르는 손을 따라 머리가 흔들린다
